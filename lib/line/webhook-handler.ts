@@ -1,11 +1,12 @@
 import type { webhook } from '@line/bot-sdk';
 import { STORE } from '@/config/salon';
-import { bookingSummaryText } from '@/lib/booking/format';
 import { isBookingKeyword, parseBookingRequest } from '@/lib/booking/keywords';
 import { decodePostback } from '@/lib/booking/postback';
+import { findBookingForUser, markChatMessageReceived } from '@/lib/booking/service';
 import { isUniqueViolation, prisma } from '@/lib/db';
 import { liffUrl } from '@/lib/env';
 import { lineClient } from '@/lib/line/client';
+import { buildSummaryFlex } from '@/lib/line/flex/booking';
 import { buildEntryFlex } from '@/lib/line/flex/entry';
 import { reply } from '@/lib/line/send';
 
@@ -114,7 +115,7 @@ async function onBookingRequest(userId: string, replyToken: string, code: number
   } catch {
     // 顯示載入動畫失敗不影響流程
   }
-  const booking = await prisma.booking.findFirst({ where: { id: code, lineUserId: userId } });
+  const booking = await findBookingForUser(code, userId);
   if (!booking) {
     await reply(replyToken, [{ type: 'text', text: `找不到預約申請 #${code}，請重新點選「立即預約」填寫。` }], {
       template: 'M2_not_found',
@@ -122,14 +123,8 @@ async function onBookingRequest(userId: string, replyToken: string, code: number
     });
     return;
   }
-  if (!booking.chatMessageReceivedAt) {
-    await prisma.booking.update({
-      where: { id: booking.id },
-      data: { chatMessageReceivedAt: new Date(), summarySentAt: new Date() },
-    });
-  }
-  // Phase 1 會改成 Flex 卡片；先以文字摘要回覆
-  await reply(replyToken, [{ type: 'text', text: bookingSummaryText(booking) }], {
+  await markChatMessageReceived(booking.id);
+  await reply(replyToken, [buildSummaryFlex(booking)], {
     template: 'M2_summary',
     toUserId: userId,
     bookingId: booking.id,

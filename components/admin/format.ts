@@ -1,0 +1,59 @@
+import { formatDateListZh, formatDateZh } from '@/lib/booking/dates';
+import { designerLabel, serviceLabels, targetLabel } from '@/lib/booking/format';
+import { formatSlotRanges } from '@/lib/booking/slots';
+
+export const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
+  submitted: { label: '待處理', cls: 'bg-amber-100 text-amber-800' },
+  proposed: { label: '等待顧客回覆', cls: 'bg-blue-100 text-blue-800' },
+  confirmed: { label: '已確認', cls: 'bg-green-100 text-green-800' },
+  customer_rejected: { label: '顧客都不方便', cls: 'bg-amber-100 text-amber-800' },
+  expired: { label: '顧客逾期未回', cls: 'bg-amber-100 text-amber-800' },
+  declined: { label: '已婉拒', cls: 'bg-gray-200 text-gray-700' },
+  cancelled: { label: '已取消', cls: 'bg-gray-200 text-gray-700' },
+};
+
+export interface BookingLike {
+  id: number;
+  status: string;
+  customerName: string;
+  phone: string;
+  serviceTarget: string;
+  services: string[];
+  designer: string | null;
+  preferredDates: string[];
+  preferredSlots: string[];
+  confirmedDate: string | null;
+  confirmedStartTime: string | null;
+  confirmedDesigner: string | null;
+  storeNote: string | null;
+  declineReason: string | null;
+  createdAt: string;
+  customer?: { displayName: string | null };
+}
+
+export function requestRows(b: BookingLike): Array<[string, string]> {
+  return [
+    ['服務', serviceLabels(b.services)],
+    ['設計師', designerLabel(b.designer)],
+    ['希望日期', formatDateListZh(b.preferredDates, 21)],
+    ['希望時段', formatSlotRanges(b.preferredSlots)],
+    ['對象', targetLabel(b.serviceTarget)],
+    ['姓名', b.customerName + (b.customer?.displayName ? `（LINE：${b.customer.displayName}）` : '')],
+    ['電話', b.phone],
+  ];
+}
+
+export function confirmedText(b: BookingLike): string {
+  if (!b.confirmedDate) return '';
+  return `${formatDateZh(b.confirmedDate)} ${b.confirmedStartTime ?? ''} ${designerLabel(b.confirmedDesigner)}`;
+}
+
+export function relativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return '剛剛';
+  if (m < 60) return `${m} 分鐘前`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} 小時前`;
+  return `${Math.floor(h / 24)} 天前`;
+}

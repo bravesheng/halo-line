@@ -1,0 +1,91 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { STATUS_LABEL, confirmedText, relativeTime, type BookingLike } from '@/components/admin/format';
+import { formatDateListZh } from '@/lib/booking/dates';
+import { serviceLabels } from '@/lib/booking/format';
+
+const VIEWS = [
+  { key: 'pending', label: '待處理' },
+  { key: 'waiting', label: '等顧客' },
+  { key: 'upcoming', label: '近期預約' },
+  { key: 'recent', label: '全部' },
+] as const;
+type View = (typeof VIEWS)[number]['key'];
+
+export function AdminHome() {
+  const [view, setView] = useState<View>('pending');
+  const [bookings, setBookings] = useState<BookingLike[] | null>(null);
+  const [error, setError] = useState('');
+  const [quota, setQuota] = useState<{ limit: number | null; used: number; warnAt: number } | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/admin/bookings?view=${view}`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `讀取失敗 (${r.status})`);
+        return (await r.json()) as { bookings: BookingLike[] };
+      })
+      .then((d) => setBookings(d.bookings))
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  }, [view]);
+
+  useEffect(() => {
+    fetch('/api/admin/quota')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((q) => setQuota(q))
+      .catch(() => undefined);
+  }, []);
+
+  return (
+    <div>
+      <nav className="mb-4 flex gap-2 overflow-x-auto">
+        {VIEWS.map((v) => (
+          <button
+            key={v.key}
+            type="button"
+            onClick={() => {
+              setBookings(null);
+              setError('');
+              setView(v.key);
+            }}
+            className={`shrink-0 rounded-full px-4 py-1.5 text-sm ${view === v.key ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'}`}
+          >
+            {v.label}
+          </button>
+        ))}
+      </nav>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {bookings === null && !error && <p className="text-sm text-gray-500">載入中…</p>}
+      {bookings && bookings.length === 0 && <p className="text-sm text-gray-500">目前沒有資料</p>}
+      <ul className="space-y-2">
+        {bookings?.map((b) => {
+          const st = STATUS_LABEL[b.status] ?? { label: b.status, cls: 'bg-gray-100' };
+          return (
+            <li key={b.id}>
+              <Link href={`/admin/bookings/${b.id}`} className="block rounded-xl border border-gray-200 bg-white p-3 active:bg-gray-50">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">
+                    #{b.id} {b.customerName}
+                  </span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
+                </div>
+                <div className="mt-1 text-sm text-gray-700">{serviceLabels(b.services)}</div>
+                <div className="mt-1 text-xs text-gray-500">
+                  {b.status === 'confirmed' ? confirmedText(b) : formatDateListZh(b.preferredDates)} · {relativeTime(b.createdAt)}
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {quota && (
+        <p className="mt-6 text-xs text-gray-500">
+          本月 Push 用量 {quota.used}
+          {quota.limit !== null ? ` / ${quota.limit}` : ''} 則
+          {quota.used >= quota.warnAt && <span className="ml-1 text-red-600">已接近免費額度上限</span>}
+        </p>
+      )}
+    </div>
+  );
+}

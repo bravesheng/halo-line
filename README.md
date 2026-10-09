@@ -50,6 +50,10 @@ prisma/               資料模型與 migration
 docs/                 規劃書與設定清單
 ```
 
+## 本機測試用身分
+
+在 `.env.development.local`（已被 git 忽略）加入 `DEV_LIFF_USER_ID=U…`，之後對顧客 API 送 `Authorization: Bearer dev` 即可略過 LINE 的 ID Token 驗證。只在 `NODE_ENV` 不是 production 時生效。
+
 ## 部署後檢查
 
 - `GET /api/health`：回傳資料庫主機名稱、已套用的 migration 數與延遲，不含任何密鑰。
@@ -58,5 +62,5 @@ docs/                 規劃書與設定清單
 ## 進度
 
 - [x] Phase 0：平台設定清單、專案骨架、資料模型、Webhook 簽章驗證、入口卡片、每日排程框架
-- [ ] Phase 1：LIFF 預約表單、摘要 Flex、店長通知、後台確認／婉拒、結果通知、提醒卡片
+- [x] Phase 1：LIFF 七步驟預約表單、摘要 Flex、店長通知卡片、後台（LINE 登入、待處理／近期清單、確認／婉拒／取消）、結果通知、提醒卡片
 - [ ] Phase 2：替代時段與自動確認、取消、我的預約

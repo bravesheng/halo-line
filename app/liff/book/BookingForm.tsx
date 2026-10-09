@@ -1,0 +1,256 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Calendar } from './Calendar';
+import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
+import { DESIGNER_ANY_LABEL } from '@/config/salon';
+import { formatDateListZh } from '@/lib/booking/dates';
+import { normalizePhone } from '@/lib/booking/schema';
+import { formatSlotRanges } from '@/lib/booking/slots';
+
+export interface FormOptions {
+  store: { name: string; phones: string[]; hoursText: string };
+  services: ReadonlyArray<{ code: string; label: string }>;
+  designers: ReadonlyArray<{ code: string; label: string }>;
+  serviceTargets: ReadonlyArray<{ code: string; label: string }>;
+  dates: string[];
+  slots: string[];
+  profile: { displayName: string; lastName: string; lastPhone: string };
+  openBookings: Array<{ id: number; status: string }>;
+}
+
+export interface FormValues {
+  services: string[];
+  designer: string | null;
+  preferredDates: string[];
+  preferredSlots: string[];
+  serviceTarget: string;
+  customerName: string;
+  phone: string;
+}
+
+const STEPS = ['服務內容', '設計師', '希望日期', '希望時段', '服務對象', '聯絡資料', '確認'] as const;
+
+function toggle(list: string[], v: string): string[] {
+  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+}
+
+export function BookingForm({
+  options,
+  submitting,
+  error,
+  onSubmit,
+}: {
+  options: FormOptions;
+  submitting: boolean;
+  error: string;
+  onSubmit: (values: FormValues) => void;
+}) {
+  const [step, setStep] = useState(0);
+  const [values, setValues] = useState<FormValues>({
+    services: [],
+    designer: null,
+    preferredDates: [],
+    preferredSlots: [],
+    serviceTarget: 'self',
+    customerName: options.profile.lastName || options.profile.displayName || '',
+    phone: options.profile.lastPhone || '',
+  });
+  const [agreed, setAgreed] = useState(false);
+
+  const stepError = useMemo(() => {
+    switch (step) {
+      case 0:
+        return values.services.length ? '' : '請至少選擇一項服務';
+      case 2:
+        return values.preferredDates.length ? '' : '請至少選擇一個日期';
+      case 3:
+        return values.preferredSlots.length ? '' : '請至少選擇一個時段';
+      case 5:
+        if (!values.customerName.trim()) return '請填寫姓名';
+        if (!/^09\d{8}$/.test(normalizePhone(values.phone))) return '手機號碼需為 09 開頭共 10 碼';
+        return '';
+      default:
+        return '';
+    }
+  }, [step, values]);
+
+  const labelOf = (list: ReadonlyArray<{ code: string; label: string }>, code: string | null) =>
+    list.find((x) => x.code === code)?.label ?? DESIGNER_ANY_LABEL;
+
+  const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  const back = () => setStep((s) => Math.max(s - 1, 0));
+
+  return (
+    <div className="pb-28">
+      <ol className="mb-4 flex gap-1">
+        {STEPS.map((name, i) => (
+          <li
+            key={name}
+            className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-rose-700' : 'bg-gray-200'}`}
+            aria-label={`${i + 1}. ${name}`}
+          />
+        ))}
+      </ol>
+      <h2 className="text-lg font-bold">
+        {step + 1}/{STEPS.length} {STEPS[step]}
+      </h2>
+
+      {step === 0 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {options.services.map((s) => (
+            <Chip
+              key={s.code}
+              active={values.services.includes(s.code)}
+              onClick={() => setValues((v) => ({ ...v, services: toggle(v.services, s.code) }))}
+            >
+              {s.label}
+            </Chip>
+          ))}
+          <p className="mt-2 w-full text-xs text-gray-500">可複選</p>
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Chip active={values.designer === null} onClick={() => setValues((v) => ({ ...v, designer: null }))}>
+            {DESIGNER_ANY_LABEL}
+          </Chip>
+          {options.designers.map((d) => (
+            <Chip
+              key={d.code}
+              active={values.designer === d.code}
+              onClick={() => setValues((v) => ({ ...v, designer: d.code }))}
+            >
+              {d.label}
+            </Chip>
+          ))}
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="mt-4">
+          <p className="mb-2 text-xs text-gray-500">可複選；明天起三週內，週三、週四公休</p>
+          <Calendar
+            dates={options.dates}
+            selected={values.preferredDates}
+            onToggle={(d) => setValues((v) => ({ ...v, preferredDates: toggle(v.preferredDates, d).sort() }))}
+          />
+          {values.preferredDates.length > 0 && (
+            <p className="mt-2 text-sm text-gray-700">已選：{formatDateListZh(values.preferredDates)}</p>
+          )}
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="mt-4">
+          <div className="mb-3 flex gap-2">
+            <Chip active={false} onClick={() => setValues((v) => ({ ...v, preferredSlots: [...options.slots] }))}>
+              全選
+            </Chip>
+            <Chip active={false} onClick={() => setValues((v) => ({ ...v, preferredSlots: [] }))}>
+              清除
+            </Chip>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {options.slots.map((t) => (
+              <Chip
+                key={t}
+                active={values.preferredSlots.includes(t)}
+                onClick={() => setValues((v) => ({ ...v, preferredSlots: toggle(v.preferredSlots, t) }))}
+              >
+                {t}
+              </Chip>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-gray-500">可複選多個時段，店家會在您方便的時間內安排</p>
+          {values.preferredSlots.length > 0 && (
+            <p className="mt-2 text-sm text-gray-700">已選：{formatSlotRanges(values.preferredSlots)}</p>
+          )}
+        </div>
+      )}
+
+      {step === 4 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {options.serviceTargets.map((t) => (
+            <Chip
+              key={t.code}
+              active={values.serviceTarget === t.code}
+              onClick={() => setValues((v) => ({ ...v, serviceTarget: t.code }))}
+            >
+              {t.label}
+            </Chip>
+          ))}
+        </div>
+      )}
+
+      {step === 5 && (
+        <div className="mt-4 space-y-4">
+          <Field label="顧客姓名" hint="被服務者的姓名">
+            <input
+              className={inputClass}
+              value={values.customerName}
+              maxLength={30}
+              autoComplete="name"
+              onChange={(e) => setValues((v) => ({ ...v, customerName: e.target.value }))}
+            />
+          </Field>
+          <Field label="聯絡電話" hint="手機號碼，店家確認時可能會聯繫您">
+            <input
+              className={inputClass}
+              value={values.phone}
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="09xxxxxxxx"
+              onChange={(e) => setValues((v) => ({ ...v, phone: e.target.value }))}
+            />
+          </Field>
+        </div>
+      )}
+
+      {step === 6 && (
+        <div className="mt-4 space-y-3 text-sm">
+          <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+            {[
+              ['服務', values.services.map((c) => labelOf(options.services, c)).join('、')],
+              ['設計師', labelOf(options.designers, values.designer)],
+              ['希望日期', formatDateListZh(values.preferredDates)],
+              ['希望時段', formatSlotRanges(values.preferredSlots)],
+              ['服務對象', labelOf(options.serviceTargets, values.serviceTarget)],
+              ['姓名', values.customerName],
+              ['電話', values.phone],
+            ].map(([k, v]) => (
+              <div key={k} className="flex gap-3 px-3 py-2">
+                <dt className="w-20 shrink-0 text-gray-500">{k}</dt>
+                <dd className="flex-1">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <label className="flex items-start gap-2 text-xs text-gray-600">
+            <input type="checkbox" className="mt-0.5" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>
+              我同意 {options.store.name} 為了預約聯繫蒐集上述姓名與電話，資料保存至最後一次預約後一年。
+            </span>
+          </label>
+          <Notice kind="info">送出後會在聊天室顯示預約摘要，店家確認後再以 LINE 通知您。</Notice>
+          {error && <Notice kind="error">{error}</Notice>}
+        </div>
+      )}
+
+      <div className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-white p-4">
+        <div className="mx-auto flex max-w-md gap-3">
+          {step > 0 && <SecondaryButton onClick={back}>上一步</SecondaryButton>}
+          {step < STEPS.length - 1 ? (
+            <PrimaryButton onClick={next} disabled={Boolean(stepError)}>
+              {stepError || '下一步'}
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton onClick={() => onSubmit(values)} disabled={!agreed || submitting}>
+              {submitting ? '送出中…' : '送出預約申請'}
+            </PrimaryButton>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

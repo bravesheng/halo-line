@@ -1,7 +1,8 @@
-import { NOTIFY, STORE } from '@/config/salon';
-import { addDays, formatDateZh, todayYmd } from '@/lib/booking/dates';
-import { designerLabel, serviceLabels } from '@/lib/booking/format';
+import { NOTIFY } from '@/config/salon';
+import { addDays, todayYmd } from '@/lib/booking/dates';
+import { expireDueProposals } from '@/lib/booking/service';
 import { prisma } from '@/lib/db';
+import { buildReminderFlex } from '@/lib/line/flex/booking';
 import { push } from '@/lib/line/send';
 
 export interface DailyJobResult {
@@ -22,21 +23,22 @@ export async function runDailyJobs(now: Date = new Date()): Promise<DailyJobResu
   return { date: today, remindersSent, proposalsExpired, webhookEventsDeleted };
 }
 
-/** M9 隔日提醒（Phase 1 改成 Flex 卡片） */
+/** M9 隔日提醒 */
 async function sendReminders(targetDate: string): Promise<number> {
   const bookings = await prisma.booking.findMany({
     where: { status: 'confirmed', confirmedDate: targetDate, reminderSentAt: null, customer: { isFollowing: true } },
   });
   let sent = 0;
   for (const b of bookings) {
-    const text = [
-      `提醒您：明天 ${formatDateZh(targetDate)} ${b.confirmedStartTime ?? ''} 在 ${STORE.shortName} 有預約。`,
-      `設計師：${designerLabel(b.confirmedDesigner ?? b.designer)}`,
-      `服務：${serviceLabels(b.services)}`,
-      `地址：${STORE.address}`,
-      `如需更改請來電 ${STORE.phones[0]}`,
-    ].join('\n');
-    const ok = await push(b.lineUserId, [{ type: 'text', text }], { template: 'M9_reminder', bookingId: b.id });
+    const message = buildReminderFlex({
+      id: b.id,
+      confirmedDate: targetDate,
+      confirmedStartTime: b.confirmedStartTime ?? '',
+      confirmedDesigner: b.confirmedDesigner ?? b.designer,
+      services: b.services,
+      customerName: b.customerName,
+    });
+    const ok = await push(b.lineUserId, [message], { template: 'M9_reminder', bookingId: b.id });
     if (ok) {
       await prisma.booking.update({ where: { id: b.id }, data: { reminderSentAt: new Date() } });
       sent++;
@@ -47,18 +49,7 @@ async function sendReminders(targetDate: string): Promise<number> {
 
 /** 替代時段逾期：proposed → expired（店長通知在 Phase 2 加上） */
 async function expireProposals(now: Date): Promise<number> {
-  const expired = await prisma.booking.findMany({
-    where: { status: 'proposed', proposalExpiresAt: { lt: now } },
-    select: { id: true },
-  });
-  for (const { id } of expired) {
-    await prisma.$transaction([
-      prisma.booking.update({ where: { id }, data: { status: 'expired' } }),
-      prisma.bookingProposal.updateMany({ where: { bookingId: id, status: 'open' }, data: { status: 'void' } }),
-      prisma.bookingEvent.create({ data: { bookingId: id, actor: 'system', action: 'proposal_expired' } }),
-    ]);
-  }
-  return expired.length;
+  return expireDueProposals(now);
 }
 
 async function cleanupWebhookEvents(now: Date): Promise<number> {

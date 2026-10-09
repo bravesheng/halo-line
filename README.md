@@ -1,0 +1,57 @@
+# 哈囉沙龍 LINE 預約系統
+
+顧客在 LINE 聊天室內填寫預約申請，店長收到通知後在後台確認，系統以 LINE 通知顧客結果並於前一天提醒。
+
+- 規劃書：[docs/plan.md](docs/plan.md)
+- LINE 後台設定步驟：[docs/line-setup.md](docs/line-setup.md)
+
+## 技術棧
+
+Next.js 16（App Router）、TypeScript、Tailwind CSS、Prisma 7 + PostgreSQL、`@line/bot-sdk`、`@line/liff`，部署於 Vercel。
+
+## 本機開發
+
+```bash
+cp .env.example .env.local        # 依 docs/line-setup.md 填入各項值
+docker compose up -d              # 本機 PostgreSQL
+npm install
+npm run db:migrate                # 建立資料表（第一次會詢問 migration 名稱）
+npm run dev
+ngrok http --url=xxx.ngrok-free.app 3000   # 另開終端機；網址填到 LINE 後台的 Webhook URL 與 LIFF Endpoint
+```
+
+## 指令
+
+| 指令 | 說明 |
+|---|---|
+| `npm run dev` | 開發伺服器 |
+| `npm run build` | 產生 Prisma client 並建置 |
+| `npm test` | 單元測試（Vitest） |
+| `npm run typecheck` | TypeScript 檢查 |
+| `npm run lint` | ESLint |
+| `npm run db:migrate` | 開發用 migration（建立並套用） |
+| `npm run db:deploy` | 正式環境套用 migration |
+| `npm run db:studio` | Prisma Studio |
+
+## 專案結構
+
+```
+app/
+  liff/book/          顧客預約表單（LIFF）
+  admin/              店家後台
+  api/line/webhook/   LINE Webhook
+  api/liff/           顧客 API
+  api/jobs/daily/     每日排程（Vercel Cron，18:00 台北）
+config/salon.ts       店家資訊、服務、設計師、時段、公休
+lib/line/             Messaging API client、訊息發送與紀錄、Flex 卡片、ID Token 驗證、Webhook 事件處理
+lib/booking/          日期、時段、關鍵字、postback、摘要格式
+lib/jobs/             排程工作
+prisma/               資料模型與 migration
+docs/                 規劃書與設定清單
+```
+
+## 進度
+
+- [x] Phase 0：平台設定清單、專案骨架、資料模型、Webhook 簽章驗證、入口卡片、每日排程框架
+- [ ] Phase 1：LIFF 預約表單、摘要 Flex、店長通知、後台確認／婉拒、結果通知、提醒卡片
+- [ ] Phase 2：替代時段與自動確認、取消、我的預約

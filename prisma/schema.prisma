@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BookingStatus {
+  submitted
+  proposed
+  confirmed
+  customer_rejected
+  expired
+  declined
+  cancelled
+}
+
+enum ProposalStatus {
+  open
+  chosen
+  void
+}
+
+model Customer {
+  id          Int       @id @default(autoincrement())
+  lineUserId  String    @unique @map("line_user_id")
+  displayName String?   @map("display_name")
+  pictureUrl  String?   @map("picture_url")
+  lastName    String?   @map("last_name")
+  lastPhone   String?   @map("last_phone")
+  isFollowing Boolean   @default(true) @map("is_following")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  bookings    Booking[]
+
+  @@map("customers")
+}
+
+/// id 即預約編號（顯示為 #1027），序列從 1001 起
+model Booking {
+  id                    Int           @id @default(autoincrement())
+  customerId            Int           @map("customer_id")
+  customer              Customer      @relation(fields: [customerId], references: [id])
+  lineUserId            String        @map("line_user_id")
+  idempotencyKey        String        @map("idempotency_key")
+  customerName          String        @map("customer_name")
+  phone                 String
+  serviceTarget         String        @map("service_target")
+  services              String[]
+  designer              String?
+  preferredDates        String[]      @map("preferred_dates")
+  preferredSlots        String[]      @map("preferred_slots")
+  status                BookingStatus @default(submitted)
+  chatMessageReceivedAt DateTime?     @map("chat_message_received_at")
+  summarySentAt         DateTime?     @map("summary_sent_at")
+  confirmedDate         String?       @map("confirmed_date")
+  confirmedStartTime    String?       @map("confirmed_start_time")
+  confirmedDesigner     String?       @map("confirmed_designer")
+  storeNote             String?       @map("store_note")
+  declineReason         String?       @map("decline_reason")
+  proposalExpiresAt     DateTime?     @map("proposal_expires_at")
+  reminderSentAt        DateTime?     @map("reminder_sent_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+  proposals             BookingProposal[]
+  events                BookingEvent[]
+
+  @@unique([lineUserId, idempotencyKey])
+  @@index([status, createdAt])
+  @@index([confirmedDate])
+  @@map("bookings")
+}
+
+model BookingProposal {
+  id        Int            @id @default(autoincrement())
+  bookingId Int            @map("booking_id")
+  booking   Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seq       Int
+  date      String
+  startTime String         @map("start_time")
+  designer  String?
+  status    ProposalStatus @default(open)
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  @@unique([bookingId, seq])
+  @@map("booking_proposals")
+}
+
+model BookingEvent {
+  id        Int      @id @default(autoincrement())
+  bookingId Int      @map("booking_id")
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  actor     String
+  actorId   String?  @map("actor_id")
+  action    String
+  payload   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([bookingId])
+  @@map("booking_events")
+}
+
+/// Webhook 去重；每日排程清理 30 天前的紀錄
+model WebhookEvent {
+  id         String   @id @map("webhook_event_id")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@map("webhook_events")
+}
+
+model MessageLog {
+  id        Int      @id @default(autoincrement())
+  kind      String
+  toUserId  String   @map("to_user_id")
+  bookingId Int?     @map("booking_id")
+  template  String
+  ok        Boolean
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("message_log")
+}

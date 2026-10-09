@@ -1,6 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@/lib/generated/prisma/client';
-import { getEnv } from '@/lib/env';
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -9,7 +8,9 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
  * prisma+postgres:// 是 Accelerate 專用格式，node-postgres 無法使用，這裡會明確拒絕。
  */
 export function runtimeDatabaseUrl(): string {
-  const url = getEnv().DATABASE_URL;
+  // 只依賴 DATABASE_URL，不經過 getEnv()：健康檢查與 migration 不應因 LINE 變數未設定而失敗
+  const url = process.env.DATABASE_URL ?? '';
+  if (!url) throw new Error('缺少環境變數 DATABASE_URL');
   if (!/^postgres(ql)?:\/\//.test(url)) {
     throw new Error('DATABASE_URL 必須是 postgres:// 或 postgresql:// 開頭的 TCP 連線字串');
   }

@@ -1,5 +1,6 @@
 import type { messagingApi } from '@line/bot-sdk';
 import { STORE } from '@/config/salon';
+import { COLORS } from '@/lib/line/flex/parts';
 
 /** M1 預約入口卡片 */
 export function buildEntryFlex(bookingLiffUrl: string): messagingApi.FlexMessage {
@@ -40,6 +41,7 @@ export function buildEntryFlex(bookingLiffUrl: string): messagingApi.FlexMessage
         {
           type: 'button',
           style: 'primary',
+          color: COLORS.brand,
           action: { type: 'uri', label: '立即預約', uri: bookingLiffUrl },
         },
       ],

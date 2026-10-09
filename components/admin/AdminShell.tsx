@@ -23,6 +23,16 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
     let cancelled = false;
     (async () => {
       try {
+        // 從 LIFF 深連結（https://liff.line.me/<id>/bookings/1001）進來時，網址會帶 liff.state，
+        // 必須先跑 liff.init() 讓它導向正確的子路徑，不能因為已有 session 就略過
+        const hasLiffState = new URLSearchParams(window.location.search).has('liff.state');
+        let liffReady: typeof import('@line/liff').default | null = null;
+        if (liffId && (hasLiffState || window.location.hostname.endsWith('liff.line.me'))) {
+          const { default: liff } = await import('@line/liff');
+          await liff.init({ liffId, withLoginOnExternalBrowser: true });
+          liffReady = liff;
+          if (hasLiffState) return; // liff.init 會以 liff.state 重新導向，等新頁面再處理登入
+        }
         const me = await fetch('/api/admin/auth/me');
         if (me.ok) {
           const user = (await me.json()) as AdminUser;
@@ -31,8 +41,8 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
         }
         setAuth({ status: 'loading', detail: '透過 LINE 登入…' });
         if (!liffId) throw new Error('缺少 NEXT_PUBLIC_LIFF_ID_ADMIN');
-        const { default: liff } = await import('@line/liff');
-        await liff.init({ liffId, withLoginOnExternalBrowser: true });
+        const liff = liffReady ?? (await import('@line/liff')).default;
+        if (!liffReady) await liff.init({ liffId, withLoginOnExternalBrowser: true });
         if (!liff.isLoggedIn()) {
           liff.login({ redirectUri: window.location.href });
           return;

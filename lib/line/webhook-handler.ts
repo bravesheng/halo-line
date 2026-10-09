@@ -1,6 +1,6 @@
 import type { webhook } from '@line/bot-sdk';
 import { STORE } from '@/config/salon';
-import { isBookingKeyword, isMyBookingsKeyword, parseBookingRequest } from '@/lib/booking/keywords';
+import { isBookingKeyword, isMyBookingsKeyword, isStoreInfoKeyword, parseBookingRequest } from '@/lib/booking/keywords';
 import { decodePostback } from '@/lib/booking/postback';
 import {
   customerCancel,
@@ -14,7 +14,13 @@ import {
 import { isUniqueViolation, prisma } from '@/lib/db';
 import { liffUrl } from '@/lib/env';
 import { lineClient } from '@/lib/line/client';
-import { buildCancelConfirmFlex, buildConfirmedFlex, buildMyBookingsFlex, buildSummaryFlex } from '@/lib/line/flex/booking';
+import {
+  buildCancelConfirmFlex,
+  buildConfirmedFlex,
+  buildMyBookingsFlex,
+  buildStoreInfoFlex,
+  buildSummaryFlex,
+} from '@/lib/line/flex/booking';
 import { bookingSummaryRows } from '@/lib/booking/format';
 import { buildEntryFlex } from '@/lib/line/flex/entry';
 import { reply } from '@/lib/line/send';
@@ -115,6 +121,10 @@ async function onMessage(ev: webhook.MessageEvent): Promise<void> {
     return;
   }
   if (isMyBookingsKeyword(text)) return onMyBookings(userId, replyToken);
+  if (isStoreInfoKeyword(text)) {
+    await reply(replyToken, [buildStoreInfoFlex(liffUrl('book'))], { template: 'M14_store_info', toUserId: userId });
+    return;
+  }
   // 其他訊息不回覆，留給店長在官方帳號「聊天」人工處理
 }
 

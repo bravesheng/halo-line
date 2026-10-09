@@ -264,3 +264,22 @@ export function buildStoreEventFlex(opts: {
     }),
   );
 }
+
+/** M14 店家資訊（Rich Menu「店家資訊」或關鍵字） */
+export function buildStoreInfoFlex(bookingLiffUrl: string): messagingApi.FlexMessage {
+  const tel = `tel:${STORE.phones[0].replace(/[^0-9+]/g, '')}`;
+  return flex(
+    `${STORE.name}：${STORE.hoursText}，${STORE.address}`,
+    bubble({
+      title: STORE.name,
+      subtitle: `LINE ${STORE.lineBasicId}`,
+      rows: [kv('營業時間', STORE.hoursText), kv('地址', STORE.address), kv('電話', STORE.phones.join('、'))],
+      note: STORE.notes.join('；'),
+      footer: [
+        button('線上預約', { type: 'uri', label: '線上預約', uri: bookingLiffUrl }),
+        button('查看地圖', { type: 'uri', label: '查看地圖', uri: STORE.mapUrl }, 'secondary'),
+        button('撥打電話', { type: 'uri', label: '撥打電話', uri: tel }, 'secondary'),
+      ],
+    }),
+  );
+}

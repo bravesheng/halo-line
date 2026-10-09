@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2500" height="843" viewBox="0 0 2500 843">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C2185B"/>
+      <stop offset="1" stop-color="#8E0E3F"/>
+    </linearGradient>
+  </defs>
+  <rect width="2500" height="843" fill="url(#bg)"/>
+  <!-- 分隔線 -->
+  <rect x="832" y="120" width="2" height="603" fill="#ffffff" opacity="0.35"/>
+  <rect x="1666" y="120" width="2" height="603" fill="#ffffff" opacity="0.35"/>
+
+  <!-- 1. 線上預約 -->
+  <g transform="translate(416,0)">
+    <circle cx="0" cy="330" r="150" fill="#ffffff" opacity="0.16"/>
+    <!-- 日曆圖示 -->
+    <rect x="-95" y="250" width="190" height="170" rx="22" fill="#ffffff"/>
+    <rect x="-95" y="250" width="190" height="46" rx="22" fill="#F8BBD0"/>
+    <rect x="-95" y="272" width="190" height="24" fill="#F8BBD0"/>
+    <rect x="-60" y="226" width="22" height="50" rx="11" fill="#ffffff"/>
+    <rect x="38" y="226" width="22" height="50" rx="11" fill="#ffffff"/>
+    <path d="M-52 350 l32 32 l66 -66" fill="none" stroke="#C2185B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="0" y="590" text-anchor="middle" font-family="PingFang TC, Noto Sans TC, Helvetica, sans-serif" font-size="92" font-weight="700" fill="#ffffff">線上預約</text>
+    <text x="0" y="670" text-anchor="middle" font-family="PingFang TC, Noto Sans TC, Helvetica, sans-serif" font-size="44" fill="#ffffff" opacity="0.85">填表單，店家確認後通知您</text>
+  </g>
+
+  <!-- 2. 我的預約 -->
+  <g transform="translate(1250,0)">
+    <circle cx="0" cy="330" r="150" fill="#ffffff" opacity="0.16"/>
+    <!-- 清單圖示 -->
+    <rect x="-90" y="240" width="180" height="190" rx="22" fill="#ffffff"/>
+    <rect x="-56" y="286" width="112" height="18" rx="9" fill="#C2185B"/>
+    <rect x="-56" y="328" width="112" height="18" rx="9" fill="#F48FB1"/>
+    <rect x="-56" y="370" width="72" height="18" rx="9" fill="#F48FB1"/>
+    <text x="0" y="590" text-anchor="middle" font-family="PingFang TC, Noto Sans TC, Helvetica, sans-serif" font-size="92" font-weight="700" fill="#ffffff">我的預約</text>
+    <text x="0" y="670" text-anchor="middle" font-family="PingFang TC, Noto Sans TC, Helvetica, sans-serif" font-size="44" fill="#ffffff" opacity="0.85">查詢進度、取消預約</text>
+  </g>
+
+  <!-- 3. 店家資訊 -->
+  <g transform="translate(2083,0)">
+    <circle cx="0" cy="330" r="150" fill="#ffffff" opacity="0.16"/>
+    <!-- 地點圖示 -->
+    <path d="M0 440 C-70 350 -110 300 -110 250 a110 110 0 0 1 220 0 c0 50 -40 100 -110 190z" fill="#ffffff"/>
+    <circle cx="0" cy="250" r="42" fill="#C2185B"/>
+    <text x="0" y="590" text-anchor="middle" font-family="PingFang TC, Noto Sans TC, Helvetica, sans-serif" font-size="92" font-weight="700" fill="#ffffff">店家資訊</text>
+    <text x="0" y="670" text-anchor="middle" font-family="PingFang TC, Noto Sans TC, Helvetica, sans-serif" font-size="44" fill="#ffffff" opacity="0.85">營業時間、地址、電話</text>
+  </g>
+</svg>

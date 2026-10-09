@@ -54,6 +54,22 @@ docs/                 規劃書與設定清單
 
 在 `.env.development.local`（已被 git 忽略）加入 `DEV_LIFF_USER_ID=U…`，之後對顧客 API 送 `Authorization: Bearer dev` 即可略過 LINE 的 ID Token 驗證。只在 `NODE_ENV` 不是 production 時生效。
 
+## Rich Menu
+
+圖文選單由程式建立（`scripts/richmenu/`）：`menu.svg` 是來源，`menu.jpg` 是上傳用的 2500×843 圖片，`deploy.ts` 會刪除同名舊選單、建立新選單、上傳圖片並設為所有使用者的預設選單。
+
+```bash
+npx tsx scripts/richmenu/deploy.ts
+```
+
+預設讀 `.env.local`（開發用帳號）。正式帳號改用該帳號的 token 與 LIFF ID：
+
+```bash
+LINE_CHANNEL_ACCESS_TOKEN=<正式 token> NEXT_PUBLIC_LIFF_ID_BOOK=<正式 LIFF ID> npx tsx scripts/richmenu/deploy.ts
+```
+
+改圖時編輯 `menu.svg`，用瀏覽器畫到 2500×843 的 canvas 輸出 JPEG（檔案需小於 1 MB），覆蓋 `menu.jpg` 後重跑指令。
+
 ## 部署後檢查
 
 - `GET /api/health`：回傳資料庫主機名稱、已套用的 migration 數與延遲，不含任何密鑰。
@@ -65,3 +81,4 @@ docs/                 規劃書與設定清單
 - [x] 後台人員管理：擁有者（`ADMIN_LINE_USER_IDS`）可在「人員」頁加入店員與設定通知
 - [x] Phase 1：LIFF 七步驟預約表單、摘要 Flex、店長通知卡片、後台（LINE 登入、待處理／近期清單、確認／婉拒／取消）、結果通知、提醒卡片
 - [x] Phase 2：替代時段與自動確認、顧客自助取消、我的預約、逾期通知
+- [x] Rich Menu：線上預約／我的預約／店家資訊三格，以程式部署

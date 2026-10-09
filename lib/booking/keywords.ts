@@ -23,3 +23,10 @@ const MY_BOOKINGS_RE = /^(?:我的預約|查詢預約|查預約|預約查詢|取
 export function isMyBookingsKeyword(text: string): boolean {
   return MY_BOOKINGS_RE.test(text.replace(/\s+/g, ''));
 }
+
+/** 店家資訊關鍵字（Rich Menu 第三格） */
+const STORE_INFO_RE = /^(?:店家資訊|店家資料|營業時間|地址|怎麼去|電話)[?？!！。]*$/;
+
+export function isStoreInfoKeyword(text: string): boolean {
+  return STORE_INFO_RE.test(text.replace(/\s+/g, ''));
+}

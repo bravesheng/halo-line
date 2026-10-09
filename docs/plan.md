@@ -17,6 +17,7 @@
 | 2026-10-09 | 接受 Vercel Hobby 條款風險，先完成程式；正式商用時再評估付費方案 |
 | 2026-10-09 | 開發用官方帳號與 channel 由店家自行在 LINE 後台建立，步驟見 `docs/line-setup.md` |
 | 2026-10-09 | 品牌與店家資訊確認（見 0.1） |
+| 2026-10-10 | Phase 2 手機驗收通過。Rich Menu 以 Messaging API 建立（2500×843 三格：線上預約直接開 LIFF、我的預約、店家資訊），已設為開發用帳號預設選單；新增 M14 店家資訊卡片 |
 | 2026-10-10 | **Phase 2 完成（待部署驗收）**：店家提出 1～3 組替代時段（M5）、顧客點選即自動確認（postback → 免費 Reply M4）、顧客「都不方便」、顧客兩段式自助取消、「我的預約」查詢、逾期提案通知店家；32 項測試通過 |
 | 2026-10-10 | Phase 1 以 iPhone 鏡像在正式環境真機驗收通過（#1001 從送出到確認）。後台人員改存資料庫：擁有者在「人員」頁把互動過的 LINE 帳號加為店員、設定是否收通知，不必改環境變數 |
 | 2026-10-10 | **Phase 1 完成（待部署驗收）**：LIFF 七步驟表單、`POST /api/liff/bookings`、M2／M3／M4／M6／M9 Flex 卡片、後台 LINE 登入與白名單、待處理／等顧客／近期／全部清單、確認／婉拒／取消；單元與資料庫整合測試 25 項通過 |
@@ -88,7 +89,7 @@
 | 官方帳號管理後台 > 回應設定 | Webhook：開；自動回應訊息：關；加入好友歡迎訊息：關（改由 Webhook 回）；聊天：開（讓店長可人工回覆非預約訊息） | 「聊天」與 Webhook 並用：第三方文件說 2022 年底起可以，官方無明文 → Phase 0 在開發用帳號實測 |
 | LINE Login channel | LIFF app「預約表單」：Endpoint = `https://<prod-domain>/liff/book`；Size = Full；Scopes = `profile`、`openid`、**`chat_message.write`**；加入好友選項 = normal，連結本官方帳號 | ✔ 已查證：`liff.sendMessages()` 需 `chat_message.write` 且使用者同意 |
 | LIFF app「店家後台」 | Endpoint = `https://<prod-domain>/admin`；Scopes = `profile`、`openid` | 店長從通知卡片一鍵進後台 |
-| Rich Menu | 官方帳號管理後台建立；「預約」按鈕 = 傳送文字「預約」 | |
+| Rich Menu | 由 `scripts/richmenu/deploy.ts` 以 Messaging API 建立並設為預設；三格：線上預約（開 LIFF）、我的預約、店家資訊 | 換正式帳號只需換 token 重跑 |
 | 開發用環境 | 另建一個免費官方帳號「哈囉沙龍 開發測試」＋ 對應 Messaging API channel ＋ 開發用 LIFF app（Endpoint 指向 ngrok 固定網域或 Vercel 的 `dev` 分支固定網址）；步驟見 `docs/line-setup.md` | LIFF Endpoint 必須是固定 HTTPS 網址，所以正式與開發要分開 |
 
 ---

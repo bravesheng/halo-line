@@ -68,7 +68,7 @@ LIFF 的 Endpoint URL 必須是固定的 HTTPS 網址，每次啟動都變的隧
 - [ ] F1. 正式帳號的 Messaging API channel 重做 C1～C6（值填到 Vercel 的 Production 環境變數）。
 - [ ] F2. 正式帳號回應設定同 B3。
 - [ ] F3. 另建一組正式用 LIFF app（或把 D4、D5 的 Endpoint 改成正式網址），Linked OA 改成正式帳號。
-- [ ] F4. 在 Official Account Manager 建立圖文選單（Rich Menu）：「立即預約」按鈕動作 = 傳送文字 `預約`。
+- [ ] F4. 用正式帳號的 token 跑 `npx tsx scripts/richmenu/deploy.ts` 建立圖文選單（見 README「Rich Menu」）。不需要在 Official Account Manager 手動建立。
 
 ## `.env.local` 欄位對照
 

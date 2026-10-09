@@ -1,44 +1,69 @@
 import { z } from 'zod';
 
-const schema = z.object({
+/**
+ * 環境變數分組驗證：每個功能只要求自己需要的變數，
+ * 例如 Webhook 驗簽只需要 LINE_CHANNEL_SECRET，不會因 LIFF 的值尚未設定而失敗。
+ */
+const lineSchema = z.object({
   LINE_CHANNEL_SECRET: z.string().min(1),
   LINE_CHANNEL_ACCESS_TOKEN: z.string().min(1),
+});
+const loginSchema = z.object({
   LINE_LOGIN_CHANNEL_ID: z.string().min(1),
+  NEXT_PUBLIC_LIFF_ID_BOOK: z.string().min(1),
+  NEXT_PUBLIC_LIFF_ID_ADMIN: z.string().min(1),
+});
+const appSchema = z.object({
   ADMIN_LINE_USER_IDS: z.string().default(''),
   APP_BASE_URL: z.url(),
   CRON_SECRET: z.string().min(16),
   SESSION_SECRET: z.string().min(16),
-  DATABASE_URL: z.string().min(1),
-  NEXT_PUBLIC_LIFF_ID_BOOK: z.string().min(1),
-  NEXT_PUBLIC_LIFF_ID_ADMIN: z.string().min(1),
 });
 
-export type Env = z.infer<typeof schema>;
+type LineEnv = z.infer<typeof lineSchema>;
+type LoginEnv = z.infer<typeof loginSchema>;
+type AppEnv = z.infer<typeof appSchema>;
 
-let cached: Env | undefined;
-
-/** 第一次使用時才驗證，避免 build 階段缺環境變數就失敗 */
-export function getEnv(): Env {
-  if (!cached) {
+function load<T>(schema: z.ZodType<T>, cache: { value?: T }): T {
+  if (cache.value === undefined) {
     const result = schema.safeParse(process.env);
     if (!result.success) {
       const missing = result.error.issues.map((i) => i.path.join('.')).join(', ');
       throw new Error(`環境變數缺少或格式錯誤：${missing}`);
     }
-    cached = result.data;
+    cache.value = result.data;
   }
-  return cached;
+  return cache.value;
+}
+
+const lineCache: { value?: LineEnv } = {};
+const loginCache: { value?: LoginEnv } = {};
+const appCache: { value?: AppEnv } = {};
+
+/** Messaging API channel：Webhook 驗簽與發送訊息 */
+export function getLineEnv(): LineEnv {
+  return load(lineSchema, lineCache);
+}
+
+/** LINE Login channel 與 LIFF app */
+export function getLoginEnv(): LoginEnv {
+  return load(loginSchema, loginCache);
+}
+
+/** 應用程式本身的設定 */
+export function getAppEnv(): AppEnv {
+  return load(appSchema, appCache);
 }
 
 export function adminUserIds(): string[] {
-  return getEnv()
+  return getAppEnv()
     .ADMIN_LINE_USER_IDS.split(',')
     .map((s) => s.trim())
     .filter(Boolean);
 }
 
 export function liffUrl(kind: 'book' | 'admin', path = ''): string {
-  const env = getEnv();
+  const env = getLoginEnv();
   const id = kind === 'book' ? env.NEXT_PUBLIC_LIFF_ID_BOOK : env.NEXT_PUBLIC_LIFF_ID_ADMIN;
   return `https://liff.line.me/${id}${path}`;
 }

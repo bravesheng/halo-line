@@ -1,4 +1,4 @@
-import { getEnv } from '@/lib/env';
+import { getLoginEnv } from '@/lib/env';
 import { HttpError } from '@/lib/http';
 
 export interface LiffIdentity {
@@ -15,7 +15,7 @@ export async function verifyLiffIdToken(idToken: string): Promise<LiffIdentity> 
   const res = await fetch('https://api.line.me/oauth2/v2.1/verify', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ id_token: idToken, client_id: getEnv().LINE_LOGIN_CHANNEL_ID }),
+    body: new URLSearchParams({ id_token: idToken, client_id: getLoginEnv().LINE_LOGIN_CHANNEL_ID }),
     cache: 'no-store',
   });
   if (!res.ok) {

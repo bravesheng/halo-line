@@ -14,7 +14,8 @@ export function runtimeDatabaseUrl(): string {
   if (!/^postgres(ql)?:\/\//.test(url)) {
     throw new Error('DATABASE_URL 必須是 postgres:// 或 postgresql:// 開頭的 TCP 連線字串');
   }
-  return url;
+  // node-postgres 目前把 sslmode=require 視為 verify-full 並印出警告；明確寫成 verify-full 行為相同且不再警告
+  return url.replace(/([?&])sslmode=require(&|$)/, '$1sslmode=verify-full$2');
 }
 
 /** 連線字串的主機名稱，供健康檢查顯示（不含帳密） */

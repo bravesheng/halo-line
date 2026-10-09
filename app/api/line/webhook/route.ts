@@ -1,6 +1,6 @@
 import { validateSignature, type webhook } from '@line/bot-sdk';
 import { waitUntil } from '@vercel/functions';
-import { getEnv } from '@/lib/env';
+import { getLineEnv } from '@/lib/env';
 import { handleEvents } from '@/lib/line/webhook-handler';
 
 export async function GET() {
@@ -16,7 +16,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const body = await req.text();
   const signature = req.headers.get('x-line-signature') ?? '';
-  if (!validateSignature(body, getEnv().LINE_CHANNEL_SECRET, signature)) {
+  if (!validateSignature(body, getLineEnv().LINE_CHANNEL_SECRET, signature)) {
     return new Response('invalid signature', { status: 401 });
   }
   const payload = JSON.parse(body) as webhook.CallbackRequest;

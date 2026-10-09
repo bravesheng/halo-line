@@ -3,7 +3,7 @@ import { withErrorHandling } from '@/lib/http';
 
 export async function GET(req: Request) {
   return withErrorHandling(async () => {
-    const session = requireAdmin(req);
+    const session = await requireAdmin(req);
     return Response.json({ userId: session.userId, name: session.name });
   });
 }

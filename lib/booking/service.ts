@@ -3,7 +3,8 @@ import { availableDates, todayYmd } from '@/lib/booking/dates';
 import type { BookingInput, ConfirmInput } from '@/lib/booking/schema';
 import { normalizeSlots } from '@/lib/booking/slots';
 import { isUniqueViolation, prisma } from '@/lib/db';
-import { adminUserIds, liffUrl } from '@/lib/env';
+import { notifyTargets } from '@/lib/admin/staff';
+import { liffUrl } from '@/lib/env';
 import type { Booking, BookingStatus } from '@/lib/generated/prisma/client';
 import { HttpError } from '@/lib/http';
 import {
@@ -92,10 +93,10 @@ export async function createBooking(
   }
 }
 
-/** M3：Push 給所有店長 */
+/** M3：Push 給收通知的店家人員（環境變數設定 ∪ 後台加入且開啟通知的人員） */
 export async function notifyStoreNewBooking(booking: Booking): Promise<void> {
   const message = buildStoreNewBookingFlex(booking, liffUrl('admin', `/bookings/${booking.id}`));
-  for (const adminId of adminUserIds()) {
+  for (const adminId of await notifyTargets()) {
     await push(adminId, [message], { template: 'M3_store_new', bookingId: booking.id });
   }
 }

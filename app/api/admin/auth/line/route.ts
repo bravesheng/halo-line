@@ -1,4 +1,5 @@
-import { createSessionToken, isAdminUser, sessionCookieHeader } from '@/lib/admin/session';
+import { createSessionToken, sessionCookieHeader } from '@/lib/admin/session';
+import { isAllowedAdmin } from '@/lib/admin/staff';
 import { HttpError, withErrorHandling } from '@/lib/http';
 import { verifyLiffIdToken } from '@/lib/line/id-token';
 
@@ -8,7 +9,7 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => null)) as { idToken?: string } | null;
     if (!body?.idToken) throw new HttpError(400, '缺少 idToken');
     const user = await verifyLiffIdToken(body.idToken);
-    if (!isAdminUser(user.userId)) {
+    if (!(await isAllowedAdmin(user.userId))) {
       return Response.json({ error: '此 LINE 帳號沒有後台權限', userId: user.userId }, { status: 403 });
     }
     const token = createSessionToken({ userId: user.userId, name: user.name ?? '' });

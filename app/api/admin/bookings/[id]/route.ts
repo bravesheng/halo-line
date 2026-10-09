@@ -10,7 +10,7 @@ function parseId(raw: string): number {
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
-    requireAdmin(req);
+    await requireAdmin(req);
     const id = parseId((await ctx.params).id);
     return Response.json(await getBookingDetail(id));
   });

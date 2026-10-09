@@ -6,7 +6,7 @@ import { lineClient } from '@/lib/line/client';
 /** 本月 Push 用量（LINE 官方統計）與方案上限 */
 export async function GET(req: Request) {
   return withErrorHandling(async () => {
-    requireAdmin(req);
+    await requireAdmin(req);
     const [quota, consumption] = await Promise.all([
       lineClient().getMessageQuota(),
       lineClient().getMessageQuotaConsumption(),

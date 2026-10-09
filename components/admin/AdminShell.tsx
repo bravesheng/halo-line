@@ -83,7 +83,12 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
           <Link href="/admin" className="font-bold">
             哈囉沙龍 後台
           </Link>
-          <span className="text-xs text-gray-500">{auth.user.name}</span>
+          <nav className="flex items-center gap-3 text-xs text-gray-500">
+            <Link href="/admin/staff" className="underline">
+              人員
+            </Link>
+            <span>{auth.user.name}</span>
+          </nav>
         </header>
         <div className="p-4">{children}</div>
       </div>

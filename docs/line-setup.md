@@ -78,10 +78,18 @@ LINE_CHANNEL_ACCESS_TOKEN=    # C3
 LINE_LOGIN_CHANNEL_ID=        # D2
 NEXT_PUBLIC_LIFF_ID_BOOK=     # D4
 NEXT_PUBLIC_LIFF_ID_ADMIN=    # D5
-ADMIN_LINE_USER_IDS=          # C2（多人以逗號分隔）
+ADMIN_LINE_USER_IDS=          # C2（可登入後台，多人以逗號分隔）
+NOTIFY_LINE_USER_IDS=         # 選填：收新預約推播的人；未設定 = 全部管理員
 APP_BASE_URL=                 # E 的開發網址，例如 https://xxx.ngrok-free.app
 DATABASE_URL=                 # Prisma Postgres／Neon 的 pooled 連線字串（建 Vercel 專案時從 Marketplace 建立）
 DIRECT_URL=                   # 同一個資料庫的 direct 連線字串（migration 用）
 CRON_SECRET=                  # 任意長隨機字串
 SESSION_SECRET=               # 任意長隨機字串
 ```
+
+## G. 新增其他可登入後台的 LINE 帳號
+
+1. 請對方先把官方帳號加為好友。
+2. 請對方用手機開啟後台連結 `https://liff.line.me/<NEXT_PUBLIC_LIFF_ID_ADMIN>`，畫面會顯示「此 LINE 帳號沒有後台權限（userId: U…）」，把那串 userId 傳給你。
+3. 把 userId 加進 Vercel 的 `ADMIN_LINE_USER_IDS`（逗號分隔），Redeploy 後即可登入。
+4. 若不希望這個人也收到「新預約申請」推播，把 `NOTIFY_LINE_USER_IDS` 設成只有店長的 userId。

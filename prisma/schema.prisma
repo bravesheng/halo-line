@@ -123,3 +123,17 @@ model MessageLog {
   @@index([createdAt])
   @@map("message_log")
 }
+
+/// 後台人員（環境變數 ADMIN_LINE_USER_IDS 的帳號為擁有者，這裡存的是從後台加入的人員）
+model StoreAdmin {
+  id               Int      @id @default(autoincrement())
+  lineUserId       String   @unique @map("line_user_id")
+  name             String
+  notifyNewBooking Boolean  @default(true) @map("notify_new_booking")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdBy        String?  @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("store_admins")
+}

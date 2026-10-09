@@ -14,7 +14,10 @@ const loginSchema = z.object({
   NEXT_PUBLIC_LIFF_ID_ADMIN: z.string().min(1),
 });
 const appSchema = z.object({
+  /** 可登入後台的 LINE userId，逗號分隔 */
   ADMIN_LINE_USER_IDS: z.string().default(''),
+  /** 收「新預約申請」推播的 userId，逗號分隔；未設定時等於 ADMIN_LINE_USER_IDS */
+  NOTIFY_LINE_USER_IDS: z.string().default(''),
   APP_BASE_URL: z.url(),
   CRON_SECRET: z.string().min(16),
   SESSION_SECRET: z.string().min(16),
@@ -55,11 +58,22 @@ export function getAppEnv(): AppEnv {
   return load(appSchema, appCache);
 }
 
-export function adminUserIds(): string[] {
-  return getAppEnv()
-    .ADMIN_LINE_USER_IDS.split(',')
+function splitIds(value: string): string[] {
+  return value
+    .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/** 可登入後台的帳號 */
+export function adminUserIds(): string[] {
+  return splitIds(getAppEnv().ADMIN_LINE_USER_IDS);
+}
+
+/** 收店家通知的帳號；未另外設定時就是全部管理員 */
+export function notifyUserIds(): string[] {
+  const ids = splitIds(getAppEnv().NOTIFY_LINE_USER_IDS);
+  return ids.length > 0 ? ids : adminUserIds();
 }
 
 export function liffUrl(kind: 'book' | 'admin', path = ''): string {

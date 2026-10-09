@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { adminUserIds, getAppEnv } from '@/lib/env';
+import { isAllowedAdmin, isOwner } from '@/lib/admin/staff';
+import { getAppEnv } from '@/lib/env';
 import { HttpError } from '@/lib/http';
 
 export const SESSION_COOKIE = 'halo_admin';
@@ -32,7 +33,6 @@ export function parseSessionToken(token: string | undefined | null): AdminSessio
   try {
     const session = JSON.parse(Buffer.from(payload, 'base64url').toString()) as AdminSession;
     if (!session.userId || session.exp < Math.floor(Date.now() / 1000)) return null;
-    if (!adminUserIds().includes(session.userId)) return null;
     return session;
   } catch {
     return null;
@@ -53,13 +53,17 @@ function readCookie(req: Request, name: string): string | undefined {
   return undefined;
 }
 
-/** 讀取並驗證後台 session；無效時丟 401 */
-export function requireAdmin(req: Request): AdminSession {
+/** 讀取並驗證後台 session，並確認帳號仍在白名單（擁有者或資料庫人員）；無效時丟 401 */
+export async function requireAdmin(req: Request): Promise<AdminSession> {
   const session = parseSessionToken(readCookie(req, SESSION_COOKIE));
   if (!session) throw new HttpError(401, '請先登入');
+  if (!(await isAllowedAdmin(session.userId))) throw new HttpError(403, '此帳號的後台權限已移除');
   return session;
 }
 
-export function isAdminUser(userId: string): boolean {
-  return adminUserIds().includes(userId);
+/** 只有擁有者（環境變數內的帳號）可以管理人員 */
+export async function requireOwner(req: Request): Promise<AdminSession> {
+  const session = await requireAdmin(req);
+  if (!isOwner(session.userId)) throw new HttpError(403, '只有擁有者可以管理人員');
+  return session;
 }

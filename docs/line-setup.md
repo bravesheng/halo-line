@@ -80,8 +80,8 @@ NEXT_PUBLIC_LIFF_ID_BOOK=     # D4
 NEXT_PUBLIC_LIFF_ID_ADMIN=    # D5
 ADMIN_LINE_USER_IDS=          # C2（多人以逗號分隔）
 APP_BASE_URL=                 # E 的開發網址，例如 https://xxx.ngrok-free.app
-DATABASE_URL=                 # Neon pooled connection string（建 Vercel 專案時從 Marketplace 建立）
-DIRECT_URL=                   # Neon direct connection string（migration 用）
+DATABASE_URL=                 # Prisma Postgres／Neon 的 pooled 連線字串（建 Vercel 專案時從 Marketplace 建立）
+DIRECT_URL=                   # 同一個資料庫的 direct 連線字串（migration 用）
 CRON_SECRET=                  # 任意長隨機字串
 SESSION_SECRET=               # 任意長隨機字串
 ```

@@ -7,7 +7,7 @@
 
 ## 技術棧
 
-Next.js 16（App Router）、TypeScript、Tailwind CSS、Prisma 7 + PostgreSQL、`@line/bot-sdk`、`@line/liff`，部署於 Vercel。
+Next.js 16（App Router）、TypeScript、Tailwind CSS、Prisma 7 + PostgreSQL（Prisma Postgres 或 Neon）、`@line/bot-sdk`、`@line/liff`，部署於 Vercel。
 
 ## 本機開發
 
@@ -25,7 +25,7 @@ ngrok http --url=xxx.ngrok-free.app 3000   # 另開終端機；網址填到 LINE
 | 指令 | 說明 |
 |---|---|
 | `npm run dev` | 開發伺服器 |
-| `npm run build` | 產生 Prisma client 並建置 |
+| `npm run build` | 產生 Prisma client、套用 migration（`prisma migrate deploy`）並建置；Vercel 也跑這個指令 |
 | `npm test` | 單元測試（Vitest） |
 | `npm run typecheck` | TypeScript 檢查 |
 | `npm run lint` | ESLint |
@@ -49,6 +49,11 @@ lib/jobs/             排程工作
 prisma/               資料模型與 migration
 docs/                 規劃書與設定清單
 ```
+
+## 部署後檢查
+
+- `GET /api/health`：回傳資料庫主機名稱、已套用的 migration 數與延遲，不含任何密鑰。
+- `GET /api/line/webhook`：Webhook 存活檢查。
 
 ## 進度
 

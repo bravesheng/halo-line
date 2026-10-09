@@ -10,7 +10,8 @@ export default defineConfig({
     path: 'prisma/migrations',
   },
   datasource: {
-    // migration 用直連字串（Neon 的 DIRECT_URL）；本機兩者相同
-    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? '',
+    // migration 需要直連字串。優先順序：
+    // DIRECT_URL（自行設定）→ POSTGRES_URL（Vercel 的 Prisma Postgres 整合注入的直連字串）→ DATABASE_URL
+    url: process.env.DIRECT_URL ?? process.env.POSTGRES_URL ?? process.env.DATABASE_URL ?? '',
   },
 });

@@ -69,7 +69,7 @@
                                                   │  /api/jobs/daily（Vercel Cron）  │
                                                   └───────────────┬──────────────┘
                                                                   ▼
-                                                      PostgreSQL（Neon，Vercel Marketplace）
+                                                      PostgreSQL（Prisma Postgres，Vercel Marketplace；Neon 亦可）
 ```
 
 一個 Next.js 專案包含四個部分：顧客 LIFF 表單、店長後台、API（Webhook／LIFF／Admin）、每日排程。
@@ -382,7 +382,7 @@ export async function POST(req: Request) {
 2. **訊息比對**：code ＋ `source.userId` ＋ 狀態 `submitted`；他人手打「預約申請 #1027」不會命中。
 3. **Webhook 先回 200 再處理**：用 `waitUntil`（`@vercel/functions`）讓函式在回應後繼續跑；若環境不支援則同步處理再回 200（一次 Reply 約 0.3 秒，可接受）。
 4. **幂等**：Webhook 以 `webhookEventId` 去重；後台操作用狀態條件更新；LIFF 送出帶 `Idempotency-Key`；提醒以 `reminder_sent_at` 防重送。
-5. **Neon 冷啟動**：免費方案閒置 5 分鐘後暫停，首次查詢多約 0.5～1 秒；對 reply token 一分鐘窗口無影響。
+5. **資料庫冷啟動**：若用 Neon 免費方案，閒置 5 分鐘後暫停，首次查詢多約 0.5～1 秒；Prisma Postgres 無此問題。兩者對 reply token 一分鐘窗口都無影響。
 6. **時區**：全系統 `Asia/Taipei`；日期用 `DATE`、時間用 `TIME`；Cron 以 UTC 設定。
 7. **顧客封鎖官方帳號**：push 失敗；後台標示「無法通知，請電話聯繫」。
 8. **外部瀏覽器開 LIFF**：`withLoginOnExternalBrowser` 讓他登入；跳過 `sendMessages()`，直接走 M7。
@@ -438,8 +438,8 @@ export async function POST(req: Request) {
 |---|---|
 | 框架 | Next.js 15（App Router）、TypeScript、Node.js 22 |
 | LINE SDK | `@line/bot-sdk`（Messaging API、簽章驗證、型別）、`@line/liff`（前端） |
-| 資料庫 | PostgreSQL：Neon（透過 Vercel Marketplace 建立，免費方案），Prisma ORM，`DATABASE_URL`（pooled）＋ `DIRECT_URL`（migration） |
-| 託管 | Vercel Hobby；Vercel Cron 每日一次 |
+| 資料庫 | PostgreSQL：Prisma Postgres（透過 Vercel Marketplace 建立，免費方案 1 GB、每月 20 萬次操作、無自動休眠，機房選東京 `hnd1`）；Neon 亦可（免費方案閒置 5 分鐘會休眠）。Prisma ORM ＋ `@prisma/adapter-pg`，`DATABASE_URL`（pooled）＋ `DIRECT_URL`（migration） |
+| 託管 | Vercel Hobby，函式區域設為東京 `hnd1`（LINE 平台在日本）；Vercel Cron 每日一次 |
 | UI | Tailwind CSS；LIFF 表單與後台皆手機優先 |
 | 驗證 | zod（表單與 API schema 共用） |
 | 測試 | Vitest：狀態機、訊息解析、時段合併、Flex builder、簽章驗證；LIFF 表單用 Playwright ＋ mock liff |
@@ -526,7 +526,7 @@ Vercel 的 Production 與 Preview 環境分別填正式與開發用 channel 的�
 | `liff.sendMessages()` 失敗 | 顧客看不到摘要 | POST 為準 ＋ LIFF 回報 ＋ M7 補送 |
 | 2026/11/1 LINE 調價 | 每月成本 | 免費方案約 60 筆／月；後台額度預警 |
 | Reply token 一分鐘限制 | 摘要回覆失敗 | Webhook 先回 200；處理輕量化；失敗走 M7 |
-| Neon 免費方案冷啟動 | 首次請求慢 0.5～1 秒 | 可接受；如需可改 Pro 或常駐 |
+| 資料庫免費方案限制 | Prisma Postgres 每月 20 萬次操作、10 條 pooled 連線；Neon 閒置休眠 | 用量遠低於上限；連線池上限設小（max 2～5） |
 | 顧客封鎖官方帳號 | 收不到結果 | 後台標示並提示電話聯繫 |
 
 ---

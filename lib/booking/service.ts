@@ -205,18 +205,26 @@ export async function cancelBookingByStore(id: number, reason: string | undefine
 
 /** 替代時段逾期：proposed → expired（顧客 postback 與後台讀取時都會呼叫） */
 export async function expireDueProposals(now: Date = new Date()): Promise<number> {
+  return (await expireDueProposalIds(now)).length;
+}
+
+/** 同上，回傳被標為逾期的預約編號（供排程通知店家） */
+export async function expireDueProposalIds(now: Date = new Date()): Promise<number[]> {
   const due = await prisma.booking.findMany({
     where: { status: 'proposed', proposalExpiresAt: { lt: now } },
     select: { id: true },
   });
+  const expired: number[] = [];
   for (const { id } of due) {
+    const r = await prisma.booking.updateMany({ where: { id, status: 'proposed' }, data: { status: 'expired' } });
+    if (r.count === 0) continue;
     await prisma.$transaction([
-      prisma.booking.updateMany({ where: { id, status: 'proposed' }, data: { status: 'expired' } }),
       prisma.bookingProposal.updateMany({ where: { bookingId: id, status: 'open' }, data: { status: 'void' } }),
       prisma.bookingEvent.create({ data: { bookingId: id, actor: 'system', action: 'proposal_expired' } }),
     ]);
+    expired.push(id);
   }
-  return due.length;
+  return expired;
 }
 
 export type AdminListView = 'pending' | 'waiting' | 'upcoming' | 'recent';
@@ -253,4 +261,162 @@ export async function getBookingDetail(id: number) {
   if (!booking) throw new HttpError(404, '找不到預約');
   const history = await prisma.booking.count({ where: { lineUserId: booking.lineUserId, id: { not: id } } });
   return { ...booking, customerHistoryCount: history };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2：替代時段、顧客回覆、顧客取消、我的預約
+// ---------------------------------------------------------------------------
+
+import { NOTIFY, PROPOSAL_MAX_OPTIONS } from '@/config/salon';
+import { formatDateZh } from '@/lib/booking/dates';
+import { designerLabel, serviceLabels } from '@/lib/booking/format';
+import type { ProposeInput } from '@/lib/booking/schema';
+import { buildProposalFlex, buildStoreEventFlex } from '@/lib/line/flex/booking';
+import { COLORS } from '@/lib/line/flex/parts';
+
+/** 顧客動作後通知店家（Push，可用 NOTIFY.storeOnCustomerPick 關閉「已選時段」那一種） */
+export async function notifyStoreEvent(
+  bookingId: number,
+  kind: 'picked' | 'rejected' | 'cancelled',
+  detail: string,
+): Promise<void> {
+  if (kind === 'picked' && !NOTIFY.storeOnCustomerPick) return;
+  const title = { picked: '顧客已確認替代時段', rejected: '顧客表示提供的時段都不方便', cancelled: '顧客取消了預約' }[kind];
+  const color = { picked: COLORS.ok, rejected: COLORS.warn, cancelled: COLORS.danger }[kind];
+  const message = buildStoreEventFlex({ id: bookingId, title, detail, color, adminUrl: liffUrl('admin', `/bookings/${bookingId}`) });
+  for (const adminId of await notifyTargets()) {
+    await push(adminId, [message], { template: `M11_store_${kind}`, bookingId });
+  }
+}
+
+/** 店家提出 1～3 組替代時段：舊提案作廢、狀態改 proposed、Push M5 給顧客 */
+export async function proposeAlternatives(id: number, input: ProposeInput, actorId: string): Promise<Booking> {
+  const today = todayYmd();
+  const options = input.options.slice(0, PROPOSAL_MAX_OPTIONS);
+  if (options.some((o) => o.date < today)) throw new HttpError(400, '替代時段不能是過去的日期');
+  const expiresAt = new Date(Date.now() + input.expiresInHours * 3600 * 1000);
+
+  const updated = await prisma.booking.updateMany({
+    where: { id, status: { in: OPEN_STATUSES } },
+    data: { status: 'proposed', proposalExpiresAt: expiresAt },
+  });
+  if (updated.count === 0) throw new HttpError(409, '這筆預約目前的狀態無法提出替代時段');
+  await prisma.$transaction([
+    prisma.bookingProposal.updateMany({ where: { bookingId: id, status: 'open' }, data: { status: 'void' } }),
+    prisma.bookingProposal.deleteMany({ where: { bookingId: id, status: 'void' } }),
+    prisma.bookingProposal.createMany({
+      data: options.map((o, i) => ({ bookingId: id, seq: i + 1, date: o.date, startTime: o.startTime, designer: o.designer })),
+    }),
+    prisma.bookingEvent.create({
+      data: { bookingId: id, actor: 'store', actorId, action: 'proposed', payload: { options, expiresAt: expiresAt.toISOString() } },
+    }),
+  ]);
+  const booking = await prisma.booking.findUniqueOrThrow({ where: { id } });
+  await push(
+    booking.lineUserId,
+    [buildProposalFlex({ id, services: booking.services, options: options.map((o, i) => ({ seq: i + 1, ...o })), expiresAt })],
+    { template: 'M5_proposal', bookingId: id },
+  );
+  return booking;
+}
+
+export type CustomerActionResult =
+  | { ok: true; booking: Booking }
+  | { ok: false; reason: 'not_found' | 'wrong_status' | 'expired' | 'bad_option'; booking: Booking | null };
+
+/** 顧客點選替代時段 → 直接確認 */
+export async function customerPick(id: number, userId: string, seq: number): Promise<CustomerActionResult> {
+  await expireDueProposals();
+  const booking = await findBookingForUser(id, userId);
+  if (!booking) return { ok: false, reason: 'not_found', booking: null };
+  if (booking.status !== 'proposed') return { ok: false, reason: 'wrong_status', booking };
+  if (booking.proposalExpiresAt && booking.proposalExpiresAt < new Date()) return { ok: false, reason: 'expired', booking };
+  const option = await prisma.bookingProposal.findFirst({ where: { bookingId: id, seq, status: 'open' } });
+  if (!option) return { ok: false, reason: 'bad_option', booking };
+
+  const updated = await prisma.booking.updateMany({
+    where: { id, status: 'proposed' },
+    data: {
+      status: 'confirmed',
+      confirmedDate: option.date,
+      confirmedStartTime: option.startTime,
+      confirmedDesigner: option.designer,
+    },
+  });
+  if (updated.count === 0) return { ok: false, reason: 'wrong_status', booking };
+  await prisma.$transaction([
+    prisma.bookingProposal.update({ where: { id: option.id }, data: { status: 'chosen' } }),
+    prisma.bookingProposal.updateMany({ where: { bookingId: id, status: 'open' }, data: { status: 'void' } }),
+    prisma.bookingEvent.create({ data: { bookingId: id, actor: 'customer', actorId: userId, action: 'customer_picked', payload: { seq } } }),
+  ]);
+  const after = await prisma.booking.findUniqueOrThrow({ where: { id } });
+  await notifyStoreEvent(id, 'picked', `${after.customerName}：${formatDateZh(option.date)} ${option.startTime} ${designerLabel(option.designer)}`);
+  return { ok: true, booking: after };
+}
+
+/** 顧客表示替代時段都不方便 */
+export async function customerReject(id: number, userId: string): Promise<CustomerActionResult> {
+  const booking = await findBookingForUser(id, userId);
+  if (!booking) return { ok: false, reason: 'not_found', booking: null };
+  const updated = await prisma.booking.updateMany({ where: { id, status: 'proposed' }, data: { status: 'customer_rejected' } });
+  if (updated.count === 0) return { ok: false, reason: 'wrong_status', booking };
+  await prisma.$transaction([
+    prisma.bookingProposal.updateMany({ where: { bookingId: id, status: 'open' }, data: { status: 'void' } }),
+    prisma.bookingEvent.create({ data: { bookingId: id, actor: 'customer', actorId: userId, action: 'customer_rejected' } }),
+  ]);
+  const after = await prisma.booking.findUniqueOrThrow({ where: { id } });
+  await notifyStoreEvent(id, 'rejected', `${after.customerName}（${after.phone}）希望 ${after.preferredDates.map((d) => formatDateZh(d)).join('、')}，請再安排或來電聯繫`);
+  return { ok: true, booking: after };
+}
+
+const CUSTOMER_CANCELLABLE: BookingStatus[] = [...OPEN_STATUSES, 'confirmed'];
+
+/** 顧客自助取消 */
+export async function customerCancel(id: number, userId: string): Promise<CustomerActionResult> {
+  const booking = await findBookingForUser(id, userId);
+  if (!booking) return { ok: false, reason: 'not_found', booking: null };
+  const updated = await prisma.booking.updateMany({ where: { id, status: { in: CUSTOMER_CANCELLABLE } }, data: { status: 'cancelled' } });
+  if (updated.count === 0) return { ok: false, reason: 'wrong_status', booking };
+  await prisma.$transaction([
+    prisma.bookingProposal.updateMany({ where: { bookingId: id, status: 'open' }, data: { status: 'void' } }),
+    prisma.bookingEvent.create({ data: { bookingId: id, actor: 'customer', actorId: userId, action: 'customer_cancelled' } }),
+  ]);
+  const after = await prisma.booking.findUniqueOrThrow({ where: { id } });
+  const when = after.confirmedDate ? `原定 ${formatDateZh(after.confirmedDate)} ${after.confirmedStartTime ?? ''}` : '尚未確認時間';
+  await notifyStoreEvent(id, 'cancelled', `${after.customerName}：${serviceLabels(after.services)}，${when}`);
+  return { ok: true, booking: after };
+}
+
+/** 顧客可取消的狀態 */
+export function isCustomerCancellable(status: BookingStatus): boolean {
+  return CUSTOMER_CANCELLABLE.includes(status);
+}
+
+/** 顧客的進行中預約：待處理、等回覆、以及未來的已確認 */
+export async function listCustomerBookings(userId: string): Promise<Booking[]> {
+  await expireDueProposals();
+  return prisma.booking.findMany({
+    where: {
+      lineUserId: userId,
+      OR: [{ status: { in: OPEN_STATUSES } }, { status: 'confirmed', confirmedDate: { gte: todayYmd() } }],
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 10,
+  });
+}
+
+/** 逾期提案的店家通知（每日排程呼叫） */
+export async function notifyStoreExpired(bookingIds: number[]): Promise<void> {
+  for (const id of bookingIds) {
+    const b = await prisma.booking.findUnique({ where: { id } });
+    if (!b) continue;
+    const message = buildStoreEventFlex({
+      id,
+      title: '顧客逾期未回覆替代時段',
+      detail: `${b.customerName}（${b.phone}）未在期限內選擇時段，請再安排或來電聯繫。`,
+      color: COLORS.warn,
+      adminUrl: liffUrl('admin', `/bookings/${id}`),
+    });
+    for (const adminId of await notifyTargets()) await push(adminId, [message], { template: 'M11_store_expired', bookingId: id });
+  }
 }

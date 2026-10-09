@@ -16,3 +16,10 @@ const KEYWORD_RE = /^(?:我要|我想|想要|想|要)?(?:線上|網路)?預約(?
 export function isBookingKeyword(text: string): boolean {
   return KEYWORD_RE.test(text.replace(/\s+/g, ''));
 }
+
+/** 查詢／取消預約的關鍵字 */
+const MY_BOOKINGS_RE = /^(?:我的預約|查詢預約|查預約|預約查詢|取消預約|我要取消|取消)[!！。~～]*$/;
+
+export function isMyBookingsKeyword(text: string): boolean {
+  return MY_BOOKINGS_RE.test(text.replace(/\s+/g, ''));
+}

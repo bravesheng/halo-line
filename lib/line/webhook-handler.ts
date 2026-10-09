@@ -1,12 +1,21 @@
 import type { webhook } from '@line/bot-sdk';
 import { STORE } from '@/config/salon';
-import { isBookingKeyword, parseBookingRequest } from '@/lib/booking/keywords';
+import { isBookingKeyword, isMyBookingsKeyword, parseBookingRequest } from '@/lib/booking/keywords';
 import { decodePostback } from '@/lib/booking/postback';
-import { findBookingForUser, markChatMessageReceived } from '@/lib/booking/service';
+import {
+  customerCancel,
+  customerPick,
+  customerReject,
+  findBookingForUser,
+  isCustomerCancellable,
+  listCustomerBookings,
+  markChatMessageReceived,
+} from '@/lib/booking/service';
 import { isUniqueViolation, prisma } from '@/lib/db';
 import { liffUrl } from '@/lib/env';
 import { lineClient } from '@/lib/line/client';
-import { buildSummaryFlex } from '@/lib/line/flex/booking';
+import { buildCancelConfirmFlex, buildConfirmedFlex, buildMyBookingsFlex, buildSummaryFlex } from '@/lib/line/flex/booking';
+import { bookingSummaryRows } from '@/lib/booking/format';
 import { buildEntryFlex } from '@/lib/line/flex/entry';
 import { reply } from '@/lib/line/send';
 
@@ -105,7 +114,21 @@ async function onMessage(ev: webhook.MessageEvent): Promise<void> {
     await reply(replyToken, [buildEntryFlex(liffUrl('book'))], { template: 'M1_entry', toUserId: userId });
     return;
   }
+  if (isMyBookingsKeyword(text)) return onMyBookings(userId, replyToken);
   // 其他訊息不回覆，留給店長在官方帳號「聊天」人工處理
+}
+
+/** 「我的預約」／「取消預約」：列出進行中的預約，每筆附取消按鈕 */
+async function onMyBookings(userId: string, replyToken: string): Promise<void> {
+  const items = await listCustomerBookings(userId);
+  if (items.length === 0) {
+    await reply(replyToken, [{ type: 'text', text: '您目前沒有進行中的預約。' }, buildEntryFlex(liffUrl('book'))], {
+      template: 'M12_my_bookings_empty',
+      toUserId: userId,
+    });
+    return;
+  }
+  await reply(replyToken, [buildMyBookingsFlex(items)], { template: 'M12_my_bookings', toUserId: userId });
 }
 
 /** 顧客從 LIFF 送出「預約申請 #編號」：比對編號與 userId，免費回覆摘要 */
@@ -131,15 +154,92 @@ async function onBookingRequest(userId: string, replyToken: string, code: number
   });
 }
 
+const STATUS_TEXT: Record<string, string> = {
+  submitted: '待店家確認',
+  proposed: '等您選擇替代時段',
+  confirmed: '已確認',
+  customer_rejected: '等店家再安排',
+  expired: '等店家再安排',
+  declined: '店家未能安排',
+  cancelled: '已取消',
+};
+
 async function onPostback(ev: webhook.PostbackEvent): Promise<void> {
   const userId = userIdOf(ev);
-  if (!userId || !ev.replyToken) return;
+  const replyToken = ev.replyToken;
+  if (!userId || !replyToken) return;
   const data = decodePostback(ev.postback.data);
   if (!data) return;
-  // Phase 2：pick / none / cancel
-  await reply(ev.replyToken, [{ type: 'text', text: '這個功能還在建置中，店家會再與您聯繫。' }], {
-    template: 'M10_status',
-    toUserId: userId,
-    bookingId: data.b,
-  });
+  const meta = { toUserId: userId, bookingId: data.b };
+  const stale = async (status: string | undefined): Promise<void> => {
+    await reply(
+      replyToken,
+      [{ type: 'text', text: status ? `這筆預約已處理（目前狀態：${STATUS_TEXT[status] ?? status}）。` : '找不到這筆預約。' }],
+      { ...meta, template: 'M10_status' },
+    );
+  };
+
+  switch (data.a) {
+    case 'pick': {
+      const r = await customerPick(data.b, userId, data.p ?? 0);
+      if (!r.ok) {
+        if (r.reason === 'expired') {
+          await reply(replyToken, [{ type: 'text', text: '很抱歉，這些時段的回覆期限已過，店家會再與您聯繫。' }], { ...meta, template: 'M10_status' });
+          return;
+        }
+        if (r.reason === 'bad_option') {
+          await reply(replyToken, [{ type: 'text', text: '這個時段已無法選擇，請選擇其他時段或等店家聯繫。' }], { ...meta, template: 'M10_status' });
+          return;
+        }
+        return stale(r.booking?.status);
+      }
+      const b = r.booking;
+      await reply(
+        replyToken,
+        [
+          buildConfirmedFlex({
+            id: b.id,
+            confirmedDate: b.confirmedDate ?? '',
+            confirmedStartTime: b.confirmedStartTime ?? '',
+            confirmedDesigner: b.confirmedDesigner,
+            services: b.services,
+            customerName: b.customerName,
+          }),
+        ],
+        { ...meta, template: 'M4_confirmed_reply' },
+      );
+      return;
+    }
+    case 'none': {
+      const r = await customerReject(data.b, userId);
+      if (!r.ok) return stale(r.booking?.status);
+      await reply(replyToken, [{ type: 'text', text: '好的，已通知店家，店家會再為您安排或與您聯繫。' }], { ...meta, template: 'M10_rejected' });
+      return;
+    }
+    case 'cancel': {
+      const b = await findBookingForUser(data.b, userId);
+      if (!b) return stale(undefined);
+      if (!isCustomerCancellable(b.status)) return stale(b.status);
+      const summary = bookingSummaryRows(b)
+        .slice(0, 3)
+        .map(([k, v]) => `${k}：${v}`)
+        .join('\n');
+      await reply(replyToken, [buildCancelConfirmFlex({ id: b.id, summary })], { ...meta, template: 'M13_cancel_confirm' });
+      return;
+    }
+    case 'cancel_yes': {
+      const r = await customerCancel(data.b, userId);
+      if (!r.ok) return stale(r.booking?.status);
+      await reply(
+        replyToken,
+        [{ type: 'text', text: `預約 #${data.b} 已取消。歡迎隨時再預約，傳「預約」即可。` }],
+        { ...meta, template: 'M13_cancelled' },
+      );
+      return;
+    }
+    case 'keep': {
+      await reply(replyToken, [{ type: 'text', text: `好的，預約 #${data.b} 維持不變。` }], { ...meta, template: 'M13_keep' });
+      return;
+    }
+  }
 }

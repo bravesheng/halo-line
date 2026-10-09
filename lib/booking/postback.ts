@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
-/** postback data 上限 300 字；只放動作、預約編號、選項序號，不放個資 */
+/**
+ * postback data 上限 300 字；只放動作、預約編號、選項序號，不放個資。
+ * pick=選替代時段、none=都不方便、cancel=請顧客確認取消、cancel_yes=確定取消、keep=保留預約
+ */
 const schema = z.object({
   v: z.literal('1'),
-  a: z.enum(['pick', 'none', 'cancel']),
+  a: z.enum(['pick', 'none', 'cancel', 'cancel_yes', 'keep']),
   b: z.coerce.number().int().positive(),
   p: z.coerce.number().int().positive().optional(),
 });

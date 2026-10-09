@@ -1,6 +1,6 @@
 import { NOTIFY } from '@/config/salon';
 import { addDays, todayYmd } from '@/lib/booking/dates';
-import { expireDueProposals } from '@/lib/booking/service';
+import { expireDueProposalIds, notifyStoreExpired } from '@/lib/booking/service';
 import { prisma } from '@/lib/db';
 import { buildReminderFlex } from '@/lib/line/flex/booking';
 import { push } from '@/lib/line/send';
@@ -47,9 +47,11 @@ async function sendReminders(targetDate: string): Promise<number> {
   return sent;
 }
 
-/** 替代時段逾期：proposed → expired（店長通知在 Phase 2 加上） */
+/** 替代時段逾期：proposed → expired，並通知店家 */
 async function expireProposals(now: Date): Promise<number> {
-  return expireDueProposals(now);
+  const ids = await expireDueProposalIds(now);
+  if (ids.length > 0) await notifyStoreExpired(ids);
+  return ids.length;
 }
 
 async function cleanupWebhookEvents(now: Date): Promise<number> {

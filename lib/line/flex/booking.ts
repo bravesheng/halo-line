@@ -2,6 +2,7 @@ import type { messagingApi } from '@line/bot-sdk';
 import { STORE } from '@/config/salon';
 import { formatDateZh } from '@/lib/booking/dates';
 import { bookingSummaryRows, designerLabel, serviceLabels, type BookingSummaryInput } from '@/lib/booking/format';
+import { encodePostback } from '@/lib/booking/postback';
 import { COLORS, bubble, button, flex, kv, text } from '@/lib/line/flex/parts';
 
 export interface ConfirmedInput {
@@ -27,6 +28,9 @@ export function buildSummaryFlex(b: BookingSummaryInput): messagingApi.FlexMessa
       status: { label: '待店家確認', color: COLORS.warn },
       rows: rowsOf(b),
       note: '店家會依您的希望日期與時段安排，確認後以 LINE 通知您。如需更改請來電 ' + STORE.phones[0],
+      footer: [
+        button('取消申請', { type: 'postback', label: '取消申請', data: encodePostback({ a: 'cancel', b: b.id }), displayText: `我想取消預約 #${b.id}` }, 'secondary'),
+      ],
     }),
   );
 }
@@ -66,7 +70,10 @@ export function buildConfirmedFlex(b: ConfirmedInput): messagingApi.FlexMessage 
         kv('地址', STORE.address),
       ],
       note: STORE.notes.join('；'),
-      footer: [button('查看地圖', { type: 'uri', label: '查看地圖', uri: STORE.mapUrl }, 'secondary')],
+      footer: [
+        button('查看地圖', { type: 'uri', label: '查看地圖', uri: STORE.mapUrl }, 'secondary'),
+        button('取消預約', { type: 'postback', label: '取消預約', data: encodePostback({ a: 'cancel', b: b.id }), displayText: `我想取消預約 #${b.id}` }, 'link'),
+      ],
     }),
   );
 }
@@ -110,6 +117,150 @@ export function buildReminderFlex(b: ConfirmedInput): messagingApi.FlexMessage {
       ],
       note: `如需更改請來電 ${STORE.phones[0]}`,
       footer: [button('查看地圖', { type: 'uri', label: '查看地圖', uri: STORE.mapUrl }, 'secondary')],
+    }),
+  );
+}
+
+export interface ProposalOption {
+  seq: number;
+  date: string;
+  startTime: string;
+  designer: string | null;
+}
+
+function optionLabel(o: ProposalOption): string {
+  return `${formatDateZh(o.date)} ${o.startTime} ${designerLabel(o.designer)}`;
+}
+
+/** M5 替代時段：每個選項一顆 postback 按鈕，點一下即自動確認 */
+export function buildProposalFlex(opts: {
+  id: number;
+  services: readonly string[];
+  options: ProposalOption[];
+  expiresAt: Date;
+}): messagingApi.FlexMessage {
+  const expires = opts.expiresAt.toLocaleString('zh-TW', {
+    timeZone: 'Asia/Taipei',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const buttons: messagingApi.FlexComponent[] = opts.options.map((o) =>
+    button(optionLabel(o), {
+      type: 'postback',
+      label: optionLabel(o).slice(0, 20),
+      data: encodePostback({ a: 'pick', b: opts.id, p: o.seq }),
+      displayText: `我選 ${optionLabel(o)}`,
+    }),
+  );
+  buttons.push(
+    button(
+      '這些時段都不方便',
+      {
+        type: 'postback',
+        label: '這些時段都不方便',
+        data: encodePostback({ a: 'none', b: opts.id }),
+        displayText: '這些時段我都不方便',
+      },
+      'secondary',
+    ),
+  );
+  return flex(
+    `店家為您的預約 #${opts.id} 提供了其他時段，請點選確認`,
+    bubble({
+      title: '很抱歉，您希望的時段已滿',
+      subtitle: `預約申請 #${opts.id}・${serviceLabels(opts.services)}`,
+      status: { label: '請選擇時段', color: COLORS.warn },
+      rows: [text('店家為您保留了以下時段，點選其中一個即完成預約：')],
+      note: `請於 ${expires} 前回覆，逾期店家會再與您聯繫。`,
+      footer: buttons,
+    }),
+  );
+}
+
+/** 顧客按「取消」後的二次確認 */
+export function buildCancelConfirmFlex(opts: { id: number; summary: string }): messagingApi.FlexMessage {
+  return flex(
+    `確定要取消預約 #${opts.id} 嗎？`,
+    bubble({
+      title: `確定要取消預約 #${opts.id}？`,
+      rows: [text(opts.summary), text('取消後如需再預約，請重新填寫申請。', { color: COLORS.muted })],
+      footer: [
+        button('確定取消', {
+          type: 'postback',
+          label: '確定取消',
+          data: encodePostback({ a: 'cancel_yes', b: opts.id }),
+          displayText: `確定取消預約 #${opts.id}`,
+        }),
+        button('保留預約', { type: 'postback', label: '保留預約', data: encodePostback({ a: 'keep', b: opts.id }), displayText: '保留預約' }, 'secondary'),
+      ],
+    }),
+  );
+}
+
+export interface MyBookingItem {
+  id: number;
+  status: string;
+  services: readonly string[];
+  designer: string | null;
+  preferredDates: readonly string[];
+  confirmedDate: string | null;
+  confirmedStartTime: string | null;
+  confirmedDesigner: string | null;
+}
+
+const STATUS_ZH: Record<string, { label: string; color: string }> = {
+  submitted: { label: '待店家確認', color: COLORS.warn },
+  proposed: { label: '請選擇替代時段', color: COLORS.warn },
+  customer_rejected: { label: '等店家再安排', color: COLORS.warn },
+  expired: { label: '等店家再安排', color: COLORS.warn },
+  confirmed: { label: '已確認', color: COLORS.ok },
+};
+
+/** 「我的預約」：每筆一個 bubble，進行中的可取消 */
+export function buildMyBookingsFlex(items: MyBookingItem[]): messagingApi.FlexMessage {
+  const bubbles = items.slice(0, 10).map((b) => {
+    const st = STATUS_ZH[b.status] ?? { label: b.status, color: COLORS.muted };
+    const rows: messagingApi.FlexComponent[] = [kv('服務', serviceLabels(b.services))];
+    if (b.status === 'confirmed' && b.confirmedDate) {
+      rows.push(kv('時間', `${formatDateZh(b.confirmedDate)} ${b.confirmedStartTime ?? ''}`), kv('設計師', designerLabel(b.confirmedDesigner)));
+    } else {
+      rows.push(kv('希望日期', b.preferredDates.map((d) => formatDateZh(d)).slice(0, 3).join('、')), kv('設計師', designerLabel(b.designer)));
+    }
+    return bubble({
+      title: `預約 #${b.id}`,
+      status: st,
+      rows,
+      footer: [
+        button('取消這筆預約', { type: 'postback', label: '取消這筆預約', data: encodePostback({ a: 'cancel', b: b.id }), displayText: `我想取消預約 #${b.id}` }, 'secondary'),
+      ],
+    });
+  });
+  return {
+    type: 'flex',
+    altText: `您目前有 ${items.length} 筆進行中的預約`,
+    contents: bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles },
+  };
+}
+
+/** 顧客動作的店家通知（顧客已選時段／都不方便／取消） */
+export function buildStoreEventFlex(opts: {
+  id: number;
+  title: string;
+  detail: string;
+  color: string;
+  adminUrl: string;
+}): messagingApi.FlexMessage {
+  return flex(
+    `${opts.title}（#${opts.id}）`,
+    bubble({
+      title: opts.title,
+      subtitle: `預約 #${opts.id}`,
+      status: { label: '顧客回覆', color: opts.color },
+      rows: [text(opts.detail)],
+      footer: [button('查看預約', { type: 'uri', label: '查看預約', uri: opts.adminUrl }, 'secondary')],
     }),
   );
 }

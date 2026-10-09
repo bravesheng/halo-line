@@ -46,3 +46,18 @@ export type DeclineInput = z.infer<typeof declineInputSchema>;
 export function firstIssueMessage(error: z.ZodError): string {
   return error.issues[0]?.message ?? '資料格式錯誤';
 }
+
+export const proposeInputSchema = z.object({
+  options: z
+    .array(
+      z.object({
+        date: z.string().refine(isYmd, '日期格式錯誤'),
+        startTime: z.string().regex(/^\d{2}:\d{2}$/, '時間格式錯誤'),
+        designer: z.enum(DESIGNER_CODES, { error: '請選擇設計師' }),
+      }),
+    )
+    .min(1, '請至少提供一組時段')
+    .max(3, '最多三組時段'),
+  expiresInHours: z.number().int().min(1).max(168).default(24),
+});
+export type ProposeInput = z.infer<typeof proposeInputSchema>;

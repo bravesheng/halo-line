@@ -1,7 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@/lib/generated/prisma/client';
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient; prismaCtor?: unknown };
 
 /**
  * 執行期用的連線字串。Vercel 的 Prisma Postgres 整合會注入 DATABASE_URL（標準 postgres:// TCP 字串）。
@@ -28,7 +28,13 @@ export function databaseHost(): string {
 }
 
 function getClient(): PrismaClient {
+  // 開發時 prisma generate 之後產生的 client 會換成新模組；舊的快取實例沒有新模型，必須重建
+  if (globalForPrisma.prisma && globalForPrisma.prismaCtor !== PrismaClient) {
+    void globalForPrisma.prisma.$disconnect().catch(() => undefined);
+    globalForPrisma.prisma = undefined;
+  }
   if (!globalForPrisma.prisma) {
+    globalForPrisma.prismaCtor = PrismaClient;
     // Prisma Postgres 免費方案每個資料庫只有 10 條直連，serverless 每個實例的連線池要小
     const adapter = new PrismaPg({ connectionString: runtimeDatabaseUrl(), max: 3 });
     globalForPrisma.prisma = new PrismaClient({ adapter });

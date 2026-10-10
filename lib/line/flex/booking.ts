@@ -49,7 +49,6 @@ export function buildConfirmedFlex(b: ConfirmedInput): messagingApi.FlexMessage 
         kv('設計師', designerLabel(b.confirmedDesigner)),
         kv('服務', serviceLabels(b.services)),
         kv('姓名', b.customerName),
-        kv('地址', STORE.address),
       ],
       note: STORE.notes.join('；'),
       footer: [
@@ -95,7 +94,6 @@ export function buildReminderFlex(b: ConfirmedInput): messagingApi.FlexMessage {
         kv('時間', when),
         kv('設計師', designerLabel(b.confirmedDesigner)),
         kv('服務', serviceLabels(b.services)),
-        kv('地址', STORE.address),
       ],
       note: `如需更改請來電 ${STORE.phones[0]}`,
       footer: [button('查看地圖', { type: 'uri', label: '查看地圖', uri: STORE.mapUrl }, 'secondary')],

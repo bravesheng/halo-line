@@ -35,24 +35,6 @@ export function buildSummaryFlex(b: BookingSummaryInput): messagingApi.FlexMessa
   );
 }
 
-/** M3 店長通知（Push 店長） */
-export function buildStoreNewBookingFlex(b: BookingSummaryInput, adminUrl: string): messagingApi.FlexMessage {
-  const tel = `tel:${b.phone.replace(/[^0-9+]/g, '')}`;
-  return flex(
-    `新預約申請 #${b.id}：${b.customerName}，${serviceLabels(b.services)}`,
-    bubble({
-      title: `新預約申請 #${b.id}`,
-      subtitle: '請在後台確認或提出替代時段',
-      status: { label: '待處理', color: COLORS.warn },
-      rows: rowsOf(b),
-      footer: [
-        button('處理這筆預約', { type: 'uri', label: '處理這筆預約', uri: adminUrl }),
-        button('撥打電話', { type: 'uri', label: '撥打電話', uri: tel }, 'secondary'),
-      ],
-    }),
-  );
-}
-
 /** M4 預約成功（店家確認 → Push；顧客點選替代時段 → Reply） */
 export function buildConfirmedFlex(b: ConfirmedInput): messagingApi.FlexMessage {
   const when = `${formatDateZh(b.confirmedDate)} ${b.confirmedStartTime}`;
@@ -243,26 +225,6 @@ export function buildMyBookingsFlex(items: MyBookingItem[]): messagingApi.FlexMe
     altText: `您目前有 ${items.length} 筆進行中的預約`,
     contents: bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles },
   };
-}
-
-/** 顧客動作的店家通知（顧客已選時段／都不方便／取消） */
-export function buildStoreEventFlex(opts: {
-  id: number;
-  title: string;
-  detail: string;
-  color: string;
-  adminUrl: string;
-}): messagingApi.FlexMessage {
-  return flex(
-    `${opts.title}（#${opts.id}）`,
-    bubble({
-      title: opts.title,
-      subtitle: `預約 #${opts.id}`,
-      status: { label: '顧客回覆', color: opts.color },
-      rows: [text(opts.detail)],
-      footer: [button('查看預約', { type: 'uri', label: '查看預約', uri: opts.adminUrl }, 'secondary')],
-    }),
-  );
 }
 
 /** M14 店家資訊（Rich Menu「店家資訊」或關鍵字） */

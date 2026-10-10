@@ -77,7 +77,6 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> NEXT_PUBLIC_LIFF_ID_BOOK=<正式 LIFF I
 - 金鑰：`npx web-push generate-vapid-keys`，填入 `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY`、`WEB_PUSH_PRIVATE_KEY`、`WEB_PUSH_SUBJECT`（mailto: 或 https 網址）。
 - 後台 `/admin/notify`：每台裝置各自「開啟通知」，可送測試通知；訂閱存在 `push_subscriptions`，送達失敗 404／410 會自動移除。
 - iPhone：用 Safari 開後台 → 分享 → 加入主畫面 → 從主畫面開啟再按「開啟通知」（LINE 內嵌瀏覽器不支援）。電腦用 Chrome／Edge 直接開啟即可。
-- 暫時恢復 LINE 推播給店家：把 `config/salon.ts` 的 `NOTIFY.storeViaLine` 設為 `true`。
 
 ## 部署後檢查
 

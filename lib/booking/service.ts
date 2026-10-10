@@ -3,8 +3,6 @@ import { availableDates, todayYmd } from '@/lib/booking/dates';
 import type { BookingInput, ConfirmInput } from '@/lib/booking/schema';
 import { normalizeSlots } from '@/lib/booking/slots';
 import { isUniqueViolation, prisma } from '@/lib/db';
-import { notifyTargets } from '@/lib/admin/staff';
-import { NOTIFY as NOTIFY_CFG } from '@/config/salon';
 import { liffUrl } from '@/lib/env';
 import {
   customerCancelledPayload,
@@ -19,7 +17,6 @@ import { HttpError } from '@/lib/http';
 import {
   buildConfirmedFlex,
   buildDeclinedFlex,
-  buildStoreNewBookingFlex,
   buildSummaryFlex,
 } from '@/lib/line/flex/booking';
 import type { LiffIdentity } from '@/lib/line/id-token';
@@ -102,15 +99,9 @@ export async function createBooking(
   }
 }
 
-/** 店家通知：Web Push 給所有人員的裝置；NOTIFY.storeViaLine 開啟時才另外 LINE 推播（計入額度） */
+/** 店家通知：Web Push 給所有人員已開啟通知的裝置 */
 export async function notifyStoreNewBooking(booking: Booking): Promise<void> {
   await sendToStaff(newBookingPayload(booking), 'W3_store_new');
-  if (NOTIFY_CFG.storeViaLine) {
-    const message = buildStoreNewBookingFlex(booking, liffUrl('admin', `/bookings/${booking.id}`));
-    for (const adminId of await notifyTargets()) {
-      await push(adminId, [message], { template: 'M3_store_new', bookingId: booking.id });
-    }
-  }
 }
 
 export async function findBookingForUser(id: number, userId: string): Promise<Booking | null> {
@@ -280,31 +271,16 @@ export async function getBookingDetail(id: number) {
 // ---------------------------------------------------------------------------
 
 import { NOTIFY, PROPOSAL_MAX_OPTIONS } from '@/config/salon';
-import { formatDateZh } from '@/lib/booking/dates';
-import { designerLabel, serviceLabels } from '@/lib/booking/format';
 import type { ProposeInput } from '@/lib/booking/schema';
-import { buildProposalFlex, buildStoreEventFlex } from '@/lib/line/flex/booking';
-import { COLORS } from '@/lib/line/flex/parts';
+import { buildProposalFlex } from '@/lib/line/flex/booking';
 
-/** 顧客動作後通知店家（Push，可用 NOTIFY.storeOnCustomerPick 關閉「已選時段」那一種） */
-export async function notifyStoreEvent(
-  bookingId: number,
-  kind: 'picked' | 'rejected' | 'cancelled',
-  detail: string,
-): Promise<void> {
+/** 顧客動作後通知店家（Web Push；「已選時段」可用 NOTIFY.storeOnCustomerPick 關閉） */
+export async function notifyStoreEvent(bookingId: number, kind: 'picked' | 'rejected' | 'cancelled'): Promise<void> {
   if (kind === 'picked' && !NOTIFY.storeOnCustomerPick) return;
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
-  if (booking) {
-    const payload = { picked: customerPickedPayload, rejected: customerRejectedPayload, cancelled: customerCancelledPayload }[kind](booking);
-    await sendToStaff(payload, `W11_store_${kind}`);
-  }
-  if (!NOTIFY_CFG.storeViaLine) return;
-  const title = { picked: '顧客已確認替代時段', rejected: '顧客表示提供的時段都不方便', cancelled: '顧客取消了預約' }[kind];
-  const color = { picked: COLORS.ok, rejected: COLORS.warn, cancelled: COLORS.danger }[kind];
-  const message = buildStoreEventFlex({ id: bookingId, title, detail, color, adminUrl: liffUrl('admin', `/bookings/${bookingId}`) });
-  for (const adminId of await notifyTargets()) {
-    await push(adminId, [message], { template: `M11_store_${kind}`, bookingId });
-  }
+  if (!booking) return;
+  const payload = { picked: customerPickedPayload, rejected: customerRejectedPayload, cancelled: customerCancelledPayload }[kind](booking);
+  await sendToStaff(payload, `W11_store_${kind}`);
 }
 
 /** 店家提出 1～3 組替代時段：舊提案作廢、狀態改 proposed、Push M5 給顧客 */
@@ -368,7 +344,7 @@ export async function customerPick(id: number, userId: string, seq: number): Pro
     prisma.bookingEvent.create({ data: { bookingId: id, actor: 'customer', actorId: userId, action: 'customer_picked', payload: { seq } } }),
   ]);
   const after = await prisma.booking.findUniqueOrThrow({ where: { id } });
-  await notifyStoreEvent(id, 'picked', `${after.customerName}：${formatDateZh(option.date)} ${option.startTime} ${designerLabel(option.designer)}`);
+  await notifyStoreEvent(id, 'picked');
   return { ok: true, booking: after };
 }
 
@@ -383,7 +359,7 @@ export async function customerReject(id: number, userId: string): Promise<Custom
     prisma.bookingEvent.create({ data: { bookingId: id, actor: 'customer', actorId: userId, action: 'customer_rejected' } }),
   ]);
   const after = await prisma.booking.findUniqueOrThrow({ where: { id } });
-  await notifyStoreEvent(id, 'rejected', `${after.customerName}（${after.phone}）希望 ${after.preferredDates.map((d) => formatDateZh(d)).join('、')}，請再安排或來電聯繫`);
+  await notifyStoreEvent(id, 'rejected');
   return { ok: true, booking: after };
 }
 
@@ -400,8 +376,7 @@ export async function customerCancel(id: number, userId: string): Promise<Custom
     prisma.bookingEvent.create({ data: { bookingId: id, actor: 'customer', actorId: userId, action: 'customer_cancelled' } }),
   ]);
   const after = await prisma.booking.findUniqueOrThrow({ where: { id } });
-  const when = after.confirmedDate ? `原定 ${formatDateZh(after.confirmedDate)} ${after.confirmedStartTime ?? ''}` : '尚未確認時間';
-  await notifyStoreEvent(id, 'cancelled', `${after.customerName}：${serviceLabels(after.services)}，${when}`);
+  await notifyStoreEvent(id, 'cancelled');
   return { ok: true, booking: after };
 }
 
@@ -429,14 +404,5 @@ export async function notifyStoreExpired(bookingIds: number[]): Promise<void> {
     const b = await prisma.booking.findUnique({ where: { id } });
     if (!b) continue;
     await sendToStaff(proposalExpiredPayload(b), 'W11_store_expired');
-    if (!NOTIFY_CFG.storeViaLine) continue;
-    const message = buildStoreEventFlex({
-      id,
-      title: '顧客逾期未回覆替代時段',
-      detail: `${b.customerName}（${b.phone}）未在期限內選擇時段，請再安排或來電聯繫。`,
-      color: COLORS.warn,
-      adminUrl: liffUrl('admin', `/bookings/${id}`),
-    });
-    for (const adminId of await notifyTargets()) await push(adminId, [message], { template: 'M11_store_expired', bookingId: id });
   }
 }

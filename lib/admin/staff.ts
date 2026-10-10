@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db';
-import { adminUserIds, notifyUserIds } from '@/lib/env';
+import { adminUserIds } from '@/lib/env';
 import { HttpError } from '@/lib/http';
 
 export interface StaffEntry {
@@ -23,15 +23,6 @@ export async function isAllowedAdmin(userId: string): Promise<boolean> {
   return row?.isActive === true;
 }
 
-/** 收「新預約申請」推播的帳號：環境變數設定 ∪ 資料庫中啟用且開啟通知的人員 */
-export async function notifyTargets(): Promise<string[]> {
-  const rows = await prisma.storeAdmin.findMany({
-    where: { isActive: true, notifyNewBooking: true },
-    select: { lineUserId: true },
-  });
-  return [...new Set([...notifyUserIds(), ...rows.map((r) => r.lineUserId)])];
-}
-
 export async function listStaff() {
   const [rows, customers] = await Promise.all([
     prisma.storeAdmin.findMany({ orderBy: { createdAt: 'asc' } }),
@@ -48,7 +39,7 @@ export async function listStaff() {
       lineUserId: id,
       name: customers.find((c) => c.lineUserId === id)?.displayName ?? '擁有者',
       source: 'env' as const,
-      notifyNewBooking: notifyUserIds().includes(id),
+      notifyNewBooking: true,
       isActive: true,
     })),
     ...rows

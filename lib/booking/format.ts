@@ -1,6 +1,6 @@
 import { DESIGNERS, DESIGNER_ANY_LABEL, SERVICES, SERVICE_TARGETS, labelOf } from '@/config/salon';
 import { formatDateListZh } from '@/lib/booking/dates';
-import { formatSlotRanges } from '@/lib/booking/slots';
+import { formatSlotStarts } from '@/lib/booking/slots';
 
 export function serviceLabels(codes: readonly string[]): string {
   return codes.map((c) => labelOf(SERVICES, c, c)).join('、');
@@ -31,7 +31,7 @@ export function bookingSummaryRows(b: BookingSummaryInput): Array<[string, strin
     ['服務', serviceLabels(b.services)],
     ['設計師', designerLabel(b.designer)],
     ['希望日期', formatDateListZh(b.preferredDates)],
-    ['希望時段', formatSlotRanges(b.preferredSlots)],
+    ['希望時段', formatSlotStarts(b.preferredSlots)],
     ['對象', targetLabel(b.serviceTarget)],
     ['姓名', b.customerName],
     ['電話', b.phone],

@@ -6,7 +6,7 @@ import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from 
 import { DESIGNER_ANY_LABEL } from '@/config/salon';
 import { formatDateListZh } from '@/lib/booking/dates';
 import { normalizePhone } from '@/lib/booking/schema';
-import { formatSlotRanges } from '@/lib/booking/slots';
+import { formatSlotStarts } from '@/lib/booking/slots';
 
 export interface FormOptions {
   store: { name: string; phones: string[]; hoursText: string };
@@ -163,9 +163,9 @@ export function BookingForm({
               </Chip>
             ))}
           </div>
-          <p className="mt-2 text-xs text-gray-500">可複選多個時段，店家會在您方便的時間內安排</p>
+          <p className="mt-2 text-xs text-gray-500">請勾選您可以「準時到店」的時間，可複選；店家會從中確認一個時間，請依確認的時間準時抵達</p>
           {values.preferredSlots.length > 0 && (
-            <p className="mt-2 text-sm text-gray-700">已選：{formatSlotRanges(values.preferredSlots)}</p>
+            <p className="mt-2 text-sm text-gray-700">已選到店時間：{formatSlotStarts(values.preferredSlots)}</p>
           )}
         </div>
       )}
@@ -215,7 +215,7 @@ export function BookingForm({
               ['服務', values.services.map((c) => labelOf(options.services, c)).join('、')],
               ['設計師', labelOf(options.designers, values.designer)],
               ['希望日期', formatDateListZh(values.preferredDates)],
-              ['希望時段', formatSlotRanges(values.preferredSlots)],
+              ['希望時段', formatSlotStarts(values.preferredSlots)],
               ['服務對象', labelOf(options.serviceTargets, values.serviceTarget)],
               ['姓名', values.customerName],
               ['電話', values.phone],

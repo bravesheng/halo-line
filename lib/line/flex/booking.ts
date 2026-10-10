@@ -27,7 +27,7 @@ export function buildSummaryFlex(b: BookingSummaryInput): messagingApi.FlexMessa
       subtitle: STORE.name,
       status: { label: '待店家確認', color: COLORS.warn },
       rows: rowsOf(b),
-      note: '店家會依您的希望日期與時段安排，確認後以 LINE 通知您。如需更改請來電 ' + STORE.phones[0],
+      note: '希望時段為可到店的開始時間，店家會從中確認一個時間並以 LINE 通知您，請依確認時間準時到店。如需更改請來電 ' + STORE.phones[0],
       footer: [
         button('取消申請', { type: 'postback', label: '取消申請', data: encodePostback({ a: 'cancel', b: b.id }), displayText: `我想取消預約 #${b.id}` }, 'secondary'),
       ],

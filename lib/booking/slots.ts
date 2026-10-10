@@ -59,3 +59,11 @@ export function formatSlotRanges(slots: readonly string[]): string {
     .map((r) => `${r.start}–${r.end}`)
     .join('、');
 }
+
+/**
+ * 給顧客與店家看的顯示：只列開始時間（10:30、11:00、15:00），
+ * 不合併成區間，避免顧客誤以為整段時間內到店都可以。
+ */
+export function formatSlotStarts(slots: readonly string[]): string {
+  return normalizeSlots(slots).join('、');
+}

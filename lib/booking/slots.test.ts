@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_SLOTS, formatSlotRanges, generateSlots, mergeSlotRanges, normalizeSlots } from './slots';
+import { ALL_SLOTS, formatSlotRanges, formatSlotStarts, generateSlots, mergeSlotRanges, normalizeSlots } from './slots';
 
 describe('slots', () => {
   it('10:30 到 18:30 每半小時共 17 段', () => {
@@ -20,5 +20,6 @@ describe('slots', () => {
     ]);
     expect(formatSlotRanges(['18:30', '18:00', '10:30'])).toBe('10:30–11:00、18:00–19:00');
     expect(formatSlotRanges([])).toBe('');
+    expect(formatSlotStarts(['11:00', '10:30', '10:30', '15:00'])).toBe('10:30、11:00、15:00');
   });
 });

@@ -1,6 +1,6 @@
 import { formatDateListZh, formatDateZh } from '@/lib/booking/dates';
 import { designerLabel, serviceLabels, targetLabel } from '@/lib/booking/format';
-import { formatSlotRanges } from '@/lib/booking/slots';
+import { formatSlotStarts } from '@/lib/booking/slots';
 
 export const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
   submitted: { label: '待處理', cls: 'bg-amber-100 text-amber-800' },
@@ -36,7 +36,7 @@ export function requestRows(b: BookingLike): Array<[string, string]> {
     ['服務', serviceLabels(b.services)],
     ['設計師', designerLabel(b.designer)],
     ['希望日期', formatDateListZh(b.preferredDates, 21)],
-    ['希望時段', formatSlotRanges(b.preferredSlots)],
+    ['希望時段', formatSlotStarts(b.preferredSlots)],
     ['對象', targetLabel(b.serviceTarget)],
     ['姓名', b.customerName + (b.customer?.displayName ? `（LINE：${b.customer.displayName}）` : '')],
     ['電話', b.phone],

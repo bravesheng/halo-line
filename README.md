@@ -70,6 +70,15 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> NEXT_PUBLIC_LIFF_ID_BOOK=<正式 LIFF I
 
 改圖時編輯 `menu.svg`，用瀏覽器畫到 2500×843 的 canvas 輸出 JPEG（檔案需小於 1 MB），覆蓋 `menu.jpg` 後重跑指令。
 
+## 店家通知（Web Push）
+
+店家端的通知（新預約、顧客回覆、取消、逾期）走網頁推播，不使用 LINE 額度；顧客端仍是 LINE 推播。
+
+- 金鑰：`npx web-push generate-vapid-keys`，填入 `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY`、`WEB_PUSH_PRIVATE_KEY`、`WEB_PUSH_SUBJECT`（mailto: 或 https 網址）。
+- 後台 `/admin/notify`：每台裝置各自「開啟通知」，可送測試通知；訂閱存在 `push_subscriptions`，送達失敗 404／410 會自動移除。
+- iPhone：用 Safari 開後台 → 分享 → 加入主畫面 → 從主畫面開啟再按「開啟通知」（LINE 內嵌瀏覽器不支援）。電腦用 Chrome／Edge 直接開啟即可。
+- 暫時恢復 LINE 推播給店家：把 `config/salon.ts` 的 `NOTIFY.storeViaLine` 設為 `true`。
+
 ## 部署後檢查
 
 - `GET /api/health`：回傳資料庫主機名稱、已套用的 migration 數與延遲，不含任何密鑰。
@@ -81,4 +90,5 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> NEXT_PUBLIC_LIFF_ID_BOOK=<正式 LIFF I
 - [x] 後台人員管理：擁有者（`ADMIN_LINE_USER_IDS`）可在「人員」頁加入店員與設定通知
 - [x] Phase 1：LIFF 七步驟預約表單、摘要 Flex、店長通知卡片、後台（LINE 登入、待處理／近期清單、確認／婉拒／取消）、結果通知、提醒卡片
 - [x] Phase 2：替代時段與自動確認、顧客自助取消、我的預約、逾期通知
+- [x] 店家通知改為 Web Push（PWA）：後台可加入主畫面、每台裝置訂閱、測試通知
 - [x] Rich Menu：線上預約／我的預約／店家資訊三格，以程式部署

@@ -73,9 +73,11 @@ export const REMINDER_HOUR_TAIPEI = 18;
 
 /** 省額度的開關 */
 export const NOTIFY = {
-  /** 顧客點選替代時段後，是否 Push 通知店長 */
+  /** 店家通知改走 Web Push；設為 true 可暫時恢復 LINE 推播給店家（計入額度） */
+  storeViaLine: false,
+  /** 顧客點選替代時段後，是否通知店家 */
   storeOnCustomerPick: true,
-  /** 是否發送隔日提醒 */
+  /** 是否發送隔日提醒（顧客端 LINE 推播） */
   reminder: true,
 } as const;
 /** 當月 Push 用量達此數字時提醒店長（免費方案 200 則） */

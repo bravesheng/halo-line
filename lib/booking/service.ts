@@ -4,7 +4,16 @@ import type { BookingInput, ConfirmInput } from '@/lib/booking/schema';
 import { normalizeSlots } from '@/lib/booking/slots';
 import { isUniqueViolation, prisma } from '@/lib/db';
 import { notifyTargets } from '@/lib/admin/staff';
+import { NOTIFY as NOTIFY_CFG } from '@/config/salon';
 import { liffUrl } from '@/lib/env';
+import {
+  customerCancelledPayload,
+  customerPickedPayload,
+  customerRejectedPayload,
+  newBookingPayload,
+  proposalExpiredPayload,
+} from '@/lib/push/payloads';
+import { sendToStaff } from '@/lib/push/web-push';
 import type { Booking, BookingStatus } from '@/lib/generated/prisma/client';
 import { HttpError } from '@/lib/http';
 import {
@@ -93,11 +102,14 @@ export async function createBooking(
   }
 }
 
-/** M3：Push 給收通知的店家人員（環境變數設定 ∪ 後台加入且開啟通知的人員） */
+/** 店家通知：Web Push 給所有人員的裝置；NOTIFY.storeViaLine 開啟時才另外 LINE 推播（計入額度） */
 export async function notifyStoreNewBooking(booking: Booking): Promise<void> {
-  const message = buildStoreNewBookingFlex(booking, liffUrl('admin', `/bookings/${booking.id}`));
-  for (const adminId of await notifyTargets()) {
-    await push(adminId, [message], { template: 'M3_store_new', bookingId: booking.id });
+  await sendToStaff(newBookingPayload(booking), 'W3_store_new');
+  if (NOTIFY_CFG.storeViaLine) {
+    const message = buildStoreNewBookingFlex(booking, liffUrl('admin', `/bookings/${booking.id}`));
+    for (const adminId of await notifyTargets()) {
+      await push(adminId, [message], { template: 'M3_store_new', bookingId: booking.id });
+    }
   }
 }
 
@@ -281,6 +293,12 @@ export async function notifyStoreEvent(
   detail: string,
 ): Promise<void> {
   if (kind === 'picked' && !NOTIFY.storeOnCustomerPick) return;
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  if (booking) {
+    const payload = { picked: customerPickedPayload, rejected: customerRejectedPayload, cancelled: customerCancelledPayload }[kind](booking);
+    await sendToStaff(payload, `W11_store_${kind}`);
+  }
+  if (!NOTIFY_CFG.storeViaLine) return;
   const title = { picked: '顧客已確認替代時段', rejected: '顧客表示提供的時段都不方便', cancelled: '顧客取消了預約' }[kind];
   const color = { picked: COLORS.ok, rejected: COLORS.warn, cancelled: COLORS.danger }[kind];
   const message = buildStoreEventFlex({ id: bookingId, title, detail, color, adminUrl: liffUrl('admin', `/bookings/${bookingId}`) });
@@ -410,6 +428,8 @@ export async function notifyStoreExpired(bookingIds: number[]): Promise<void> {
   for (const id of bookingIds) {
     const b = await prisma.booking.findUnique({ where: { id } });
     if (!b) continue;
+    await sendToStaff(proposalExpiredPayload(b), 'W11_store_expired');
+    if (!NOTIFY_CFG.storeViaLine) continue;
     const message = buildStoreEventFlex({
       id,
       title: '顧客逾期未回覆替代時段',

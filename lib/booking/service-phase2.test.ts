@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const pushMock = vi.fn(async () => true);
 vi.mock('@/lib/line/send', () => ({ push: pushMock, reply: vi.fn(async () => true) }));
+const webPushMock = vi.fn(async () => ({ sent: 1, failed: 0, removed: 0 }));
+vi.mock('@/lib/push/web-push', () => ({ sendToStaff: webPushMock, sendToUser: webPushMock, isWebPushConfigured: () => true }));
 
 const { prisma } = await import('@/lib/db');
 const { availableDates } = await import('@/lib/booking/dates');
@@ -30,7 +32,10 @@ describe('Phase 2：替代時段、顧客回覆、取消', () => {
     await cleanup();
     await prisma.$disconnect();
   });
-  beforeEach(() => pushMock.mockClear());
+  beforeEach(() => {
+    pushMock.mockClear();
+    webPushMock.mockClear();
+  });
 
   it('提出替代時段 → 顧客點選其一即確認，其餘作廢，店家收到通知', async () => {
     const { booking } = await service.createBooking(USER, input, 'p2-key-aaaaaaaa');
@@ -65,8 +70,9 @@ describe('Phase 2：替代時段、顧客回覆、取消', () => {
     const again = await service.customerPick(booking.id, USER.userId, 1);
     expect(again.ok).toBe(false);
     if (!again.ok) expect(again.reason).toBe('wrong_status');
-    // 店家通知（顧客已選時段）
-    expect(pushMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+    // 店家通知（顧客已選時段）走 Web Push；LINE 只推給顧客（M5）
+    expect(webPushMock).toHaveBeenCalledWith(expect.objectContaining({ title: `顧客已確認替代時段 #${booking.id}` }), 'W11_store_picked');
+    expect(pushMock).toHaveBeenCalledTimes(1);
     await service.customerCancel(booking.id, USER.userId);
   });
 
@@ -104,7 +110,8 @@ describe('Phase 2：替代時段、顧客回覆、取消', () => {
     expect(r2.ok).toBe(false);
     const events = await prisma.bookingEvent.findMany({ where: { bookingId: booking.id }, orderBy: { id: 'asc' } });
     expect(events.map((e) => e.action)).toEqual(['submitted', 'customer_cancelled']);
-    expect(pushMock).toHaveBeenCalledTimes(1); // 店家通知（取消）
+    expect(pushMock).not.toHaveBeenCalled(); // 取消不再 LINE 推播店家
+    expect(webPushMock).toHaveBeenCalledWith(expect.objectContaining({ title: `顧客取消了預約 #${booking.id}` }), 'W11_store_cancelled');
   });
 
   it('過去日期不能當替代時段', async () => {

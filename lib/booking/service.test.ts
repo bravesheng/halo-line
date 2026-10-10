@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 // 不真的呼叫 LINE：記錄 push 內容以便斷言
 const pushMock = vi.fn(async () => true);
 vi.mock('@/lib/line/send', () => ({ push: pushMock, reply: vi.fn(async () => true) }));
+const webPushMock = vi.fn(async () => ({ sent: 1, failed: 0, removed: 0 }));
+vi.mock('@/lib/push/web-push', () => ({ sendToStaff: webPushMock, sendToUser: webPushMock, isWebPushConfigured: () => true }));
 
 const { prisma } = await import('@/lib/db');
 const { availableDates } = await import('@/lib/booking/dates');
@@ -60,14 +62,16 @@ describe('booking service (整合測試，使用本機資料庫)', () => {
     await expect(service.createBooking(USER, input, 'key-dddddddd')).rejects.toThrow(/進行中的預約/);
   });
 
-  it('店長通知 push 給每位管理員', async () => {
+  it('店家通知走 Web Push，不再 LINE 推播給店長', async () => {
     const { booking } = await service.createBooking(USER, input, 'key-aaaaaaaa');
+    webPushMock.mockClear();
     await service.notifyStoreNewBooking(booking);
-    expect(pushMock).toHaveBeenCalledTimes(1);
-    const [to, messages, meta] = pushMock.mock.calls[0] as unknown as [string, unknown[], { template: string }];
-    expect(to).toBe((process.env.ADMIN_LINE_USER_IDS ?? '').split(',')[0].trim());
-    expect(messages).toHaveLength(1);
-    expect(meta.template).toBe('M3_store_new');
+    expect(webPushMock).toHaveBeenCalledTimes(1);
+    const [payload, template] = webPushMock.mock.calls[0] as unknown as [{ title: string; url: string }, string];
+    expect(payload.title).toBe(`新預約申請 #${booking.id}`);
+    expect(payload.url).toBe(`/admin/bookings/${booking.id}`);
+    expect(template).toBe('W3_store_new');
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it('摘要補送只送一次', async () => {

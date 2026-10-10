@@ -84,6 +84,9 @@ APP_BASE_URL=                 # E 的開發網址，例如 https://xxx.ngrok-fre
 DATABASE_URL=                 # Prisma Postgres／Neon 的 pooled 連線字串（建 Vercel 專案時從 Marketplace 建立）
 DIRECT_URL=                   # 同一個資料庫的 direct 連線字串（migration 用）
 CRON_SECRET=                  # 任意長隨機字串
+NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY=   # npx web-push generate-vapid-keys
+WEB_PUSH_PRIVATE_KEY=
+WEB_PUSH_SUBJECT=             # mailto:你的信箱
 SESSION_SECRET=               # 任意長隨機字串
 ```
 

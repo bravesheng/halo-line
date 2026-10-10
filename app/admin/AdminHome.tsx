@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { STATUS_LABEL, confirmedText, relativeTime, type BookingLike } from '@/components/admin/format';
+import { detectPushSupport, getExistingSubscription } from '@/components/admin/push-client';
 import { formatDateListZh } from '@/lib/booking/dates';
 import { serviceLabels } from '@/lib/booking/format';
 
@@ -19,6 +20,7 @@ export function AdminHome() {
   const [bookings, setBookings] = useState<BookingLike[] | null>(null);
   const [error, setError] = useState('');
   const [quota, setQuota] = useState<{ limit: number | null; used: number; warnAt: number } | null>(null);
+  const [pushHint, setPushHint] = useState<'none' | 'enable' | 'install'>('none');
 
   useEffect(() => {
     fetch(`/api/admin/bookings?view=${view}`)
@@ -29,6 +31,22 @@ export function AdminHome() {
       .then((d) => setBookings(d.bookings))
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [view]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const support = detectPushSupport();
+      if (support.ok) {
+        const sub = await getExistingSubscription().catch(() => null);
+        if (!cancelled && !sub) setPushHint('enable');
+      } else if (support.reason === 'ios_not_standalone' || support.reason === 'in_line') {
+        if (!cancelled) setPushHint('install');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     fetch('/api/admin/quota')
@@ -55,6 +73,15 @@ export function AdminHome() {
           </button>
         ))}
       </nav>
+      {pushHint !== 'none' && (
+        <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {pushHint === 'enable' ? '這台裝置還沒開啟通知，' : '要在手機上收到新預約通知，'}
+          <Link href="/admin/notify" className="underline">
+            到「通知」頁設定
+          </Link>
+          。
+        </p>
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
       {bookings === null && !error && <p className="text-sm text-gray-500">載入中…</p>}
       {bookings && bookings.length === 0 && <p className="text-sm text-gray-500">目前沒有資料</p>}

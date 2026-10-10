@@ -84,6 +84,9 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
             哈囉沙龍 後台
           </Link>
           <nav className="flex items-center gap-3 text-xs text-gray-500">
+            <Link href="/admin/notify" className="underline">
+              通知
+            </Link>
             <Link href="/admin/staff" className="underline">
               人員
             </Link>

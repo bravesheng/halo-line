@@ -81,3 +81,20 @@ export function liffUrl(kind: 'book' | 'admin', path = ''): string {
   const id = kind === 'book' ? env.NEXT_PUBLIC_LIFF_ID_BOOK : env.NEXT_PUBLIC_LIFF_ID_ADMIN;
   return `https://liff.line.me/${id}${path}`;
 }
+
+const pushSchema = z.object({
+  NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY: z.string().min(1),
+  WEB_PUSH_PRIVATE_KEY: z.string().min(1),
+  WEB_PUSH_SUBJECT: z.string().min(1),
+});
+type PushEnv = z.infer<typeof pushSchema>;
+const pushCache: { value?: PushEnv | null } = {};
+
+/** Web Push（店家通知）設定；未設定時回 null，通知會被略過並記錄警告 */
+export function getPushEnv(): PushEnv | null {
+  if (pushCache.value === undefined) {
+    const r = pushSchema.safeParse(process.env);
+    pushCache.value = r.success ? r.data : null;
+  }
+  return pushCache.value;
+}

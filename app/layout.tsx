@@ -4,11 +4,14 @@ import './globals.css';
 export const metadata: Metadata = {
   title: '哈囉沙龍 LINE 預約',
   description: '哈囉沙龍 HALO HAIR SALON 線上預約',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, statusBarStyle: 'default', title: '哈囉後台' },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#C2185B',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

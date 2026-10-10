@@ -137,3 +137,19 @@ model StoreAdmin {
 
   @@map("store_admins")
 }
+
+/// 後台人員的 Web Push 訂閱（每台裝置／瀏覽器一筆）
+model PushSubscription {
+  id         Int       @id @default(autoincrement())
+  lineUserId String    @map("line_user_id")
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?   @map("user_agent")
+  failures   Int       @default(0)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  @@index([lineUserId])
+  @@map("push_subscriptions")
+}

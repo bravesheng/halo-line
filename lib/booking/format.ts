@@ -32,9 +32,9 @@ export function bookingSummaryRows(b: BookingSummaryInput): Array<[string, strin
     ['設計師', designerLabel(b.designer)],
     ['希望日期', formatDateListZh(b.preferredDates)],
     ['希望時段', formatSlotStarts(b.preferredSlots)],
-    ['對象', targetLabel(b.serviceTarget)],
-    ['姓名', b.customerName],
-    ['電話', b.phone],
+    ['服務對象', targetLabel(b.serviceTarget)],
+    ['顧客姓名', b.customerName],
+    ['聯絡電話', b.phone],
   ];
 }
 

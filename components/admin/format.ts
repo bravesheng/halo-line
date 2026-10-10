@@ -37,9 +37,9 @@ export function requestRows(b: BookingLike): Array<[string, string]> {
     ['設計師', designerLabel(b.designer)],
     ['希望日期', formatDateListZh(b.preferredDates, 21)],
     ['希望時段', formatSlotStarts(b.preferredSlots)],
-    ['對象', targetLabel(b.serviceTarget)],
-    ['姓名', b.customerName + (b.customer?.displayName ? `（LINE：${b.customer.displayName}）` : '')],
-    ['電話', b.phone],
+    ['服務對象', targetLabel(b.serviceTarget)],
+    ['顧客姓名', b.customerName + (b.customer?.displayName ? `（LINE：${b.customer.displayName}）` : '')],
+    ['聯絡電話', b.phone],
   ];
 }
 

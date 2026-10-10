@@ -217,8 +217,8 @@ export function BookingForm({
               ['希望日期', formatDateListZh(values.preferredDates)],
               ['希望時段', formatSlotStarts(values.preferredSlots)],
               ['服務對象', labelOf(options.serviceTargets, values.serviceTarget)],
-              ['姓名', values.customerName],
-              ['電話', values.phone],
+              ['顧客姓名', values.customerName],
+              ['聯絡電話', values.phone],
             ].map(([k, v]) => (
               <div key={k} className="flex gap-3 px-3 py-2">
                 <dt className="w-20 shrink-0 text-gray-500">{k}</dt>

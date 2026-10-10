@@ -48,7 +48,7 @@ export function buildConfirmedFlex(b: ConfirmedInput): messagingApi.FlexMessage 
         kv('時間', when),
         kv('設計師', designerLabel(b.confirmedDesigner)),
         kv('服務', serviceLabels(b.services)),
-        kv('姓名', b.customerName),
+        kv('顧客姓名', b.customerName),
       ],
       note: STORE.notes.join('；'),
       footer: [

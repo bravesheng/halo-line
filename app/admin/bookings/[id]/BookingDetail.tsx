@@ -131,7 +131,7 @@ export function BookingDetail({ id }: { id: number }) {
           <div key={k} className="flex gap-3 px-3 py-2">
             <dt className="w-20 shrink-0 text-gray-500">{k}</dt>
             <dd className="flex-1 break-all">
-              {k === '電話' ? (
+              {k === '聯絡電話' ? (
                 <a className="text-blue-700 underline" href={`tel:${v.replace(/[^0-9+]/g, '')}`}>
                   {v}
                 </a>

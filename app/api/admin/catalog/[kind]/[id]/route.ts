@@ -1,12 +1,12 @@
 import { updateCatalogItem, type CatalogPatch } from '@/lib/admin/catalog';
-import { requireOwner } from '@/lib/admin/session';
+import { requireCatalogEditor } from '@/lib/admin/session';
 import { HttpError, withErrorHandling } from '@/lib/http';
 import { parseKind } from '../../kind';
 
-/** 改名、停用／啟用、上移／下移（只有擁有者） */
+/** 改名、停用／啟用、上移／下移（擁有者；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員） */
 export async function PATCH(req: Request, ctx: { params: Promise<{ kind: string; id: string }> }) {
   return withErrorHandling(async () => {
-    await requireOwner(req);
+    await requireCatalogEditor(req);
     const params = await ctx.params;
     const kind = parseKind(params.kind);
     const id = Number(params.id);

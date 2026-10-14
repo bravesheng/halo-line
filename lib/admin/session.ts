@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { CATALOG_EDIT_BY_STAFF } from '@/config/salon';
 import { isAllowedAdmin, isOwner } from '@/lib/admin/staff';
 import { getAppEnv } from '@/lib/env';
 import { HttpError } from '@/lib/http';
@@ -65,5 +66,16 @@ export async function requireAdmin(req: Request): Promise<AdminSession> {
 export async function requireOwner(req: Request): Promise<AdminSession> {
   const session = await requireAdmin(req);
   if (!isOwner(session.userId)) throw new HttpError(403, '只有擁有者可以管理人員');
+  return session;
+}
+
+/** 誰能修改服務項目與設計師：擁有者；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員都可以 */
+export function canEditCatalog(userId: string): boolean {
+  return CATALOG_EDIT_BY_STAFF || isOwner(userId);
+}
+
+export async function requireCatalogEditor(req: Request): Promise<AdminSession> {
+  const session = await requireAdmin(req);
+  if (!canEditCatalog(session.userId)) throw new HttpError(403, '只有擁有者可以修改服務項目與設計師');
   return session;
 }

@@ -35,11 +35,11 @@ function SmallButton({ onClick, disabled, children }: { onClick: () => void; dis
   );
 }
 
-/** 服務項目與設計師清單維護：只有擁有者可改，店員唯讀 */
+/** 服務項目與設計師清單維護：擁有者可改；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員都可改 */
 export function SettingsPage() {
   const me = useAdminUser();
   const reloadCatalog = useReloadCatalog();
-  const isOwner = me?.isOwner === true;
+  const canEdit = me?.canEditCatalog === true;
   const [data, setData] = useState<Catalog | null>(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -94,7 +94,7 @@ export function SettingsPage() {
       <h1 className="text-xl font-bold">設定</h1>
       {toast && <Notice kind="success">{toast}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      {!isOwner && <Notice kind="info">只有擁有者可以修改服務項目與設計師。</Notice>}
+      {!canEdit && <Notice kind="info">只有擁有者可以修改服務項目與設計師。</Notice>}
 
       {SECTIONS.map((sec) => {
         const items: CatalogItem[] = data[sec.key];
@@ -134,7 +134,7 @@ export function SettingsPage() {
                           {it.label}
                         </span>
                         {!it.isActive && <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">已停用</span>}
-                        {isOwner && (
+                        {canEdit && (
                           <div className="flex shrink-0 items-center gap-1">
                             <SmallButton disabled={busy || i === 0} onClick={() => void call('PATCH', itemPath, { move: 'up' }, '已調整順序')}>
                               ↑
@@ -162,7 +162,7 @@ export function SettingsPage() {
                 );
               })}
             </ul>
-            {isOwner && (
+            {canEdit && (
               <div className="flex gap-2">
                 <input
                   className={inputClass}

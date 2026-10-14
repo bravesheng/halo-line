@@ -1,4 +1,4 @@
-import { createSessionToken, sessionCookieHeader } from '@/lib/admin/session';
+import { canEditCatalog, createSessionToken, sessionCookieHeader } from '@/lib/admin/session';
 import { isAllowedAdmin, isOwner } from '@/lib/admin/staff';
 import { HttpError, withErrorHandling } from '@/lib/http';
 import { verifyLiffIdToken } from '@/lib/line/id-token';
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     }
     const token = createSessionToken({ userId: user.userId, name: user.name ?? '' });
     return Response.json(
-      { userId: user.userId, name: user.name ?? '', isOwner: isOwner(user.userId) },
+      { userId: user.userId, name: user.name ?? '', isOwner: isOwner(user.userId), canEditCatalog: canEditCatalog(user.userId) },
       { headers: { 'set-cookie': sessionCookieHeader(token) } },
     );
   });

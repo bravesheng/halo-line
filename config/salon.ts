@@ -30,6 +30,12 @@ export const STORE = {
 /** 表單上設計師「不指定」的顯示文字；資料庫以 null 表示 */
 export const DESIGNER_ANY_LABEL = '不指定';
 
+/**
+ * 暫時開放所有後台人員修改「設定」頁的服務項目與設計師，方便測試。
+ * 測試完改回 false 並重新部署，就只有擁有者（ADMIN_LINE_USER_IDS）能改。
+ */
+export const CATALOG_EDIT_BY_STAFF = true;
+
 export const SERVICE_TARGETS = [
   { code: 'self', label: '本人' },
   { code: 'family', label: '家人' },

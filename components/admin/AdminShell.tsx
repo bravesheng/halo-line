@@ -7,8 +7,10 @@ import { EMPTY_CATALOG, type Catalog } from '@/lib/catalog';
 interface AdminUser {
   userId: string;
   name: string;
-  /** 環境變數 ADMIN_LINE_USER_IDS 內的帳號；可管理人員與設定 */
+  /** 環境變數 ADMIN_LINE_USER_IDS 內的帳號；可管理人員 */
   isOwner?: boolean;
+  /** 可修改服務項目與設計師（擁有者，或 CATALOG_EDIT_BY_STAFF 開啟時的所有人員） */
+  canEditCatalog?: boolean;
 }
 type AuthState =
   | { status: 'loading'; detail: string }

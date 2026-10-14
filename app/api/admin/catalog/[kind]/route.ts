@@ -1,12 +1,12 @@
 import { createCatalogItem } from '@/lib/admin/catalog';
-import { requireOwner } from '@/lib/admin/session';
+import { requireCatalogEditor } from '@/lib/admin/session';
 import { HttpError, withErrorHandling } from '@/lib/http';
 import { parseKind } from '../kind';
 
-/** 新增服務項目／設計師（只有擁有者） */
+/** 新增服務項目／設計師（擁有者；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員） */
 export async function POST(req: Request, ctx: { params: Promise<{ kind: string }> }) {
   return withErrorHandling(async () => {
-    await requireOwner(req);
+    await requireCatalogEditor(req);
     const kind = parseKind((await ctx.params).kind);
     const body = (await req.json().catch(() => null)) as { label?: unknown } | null;
     if (typeof body?.label !== 'string') throw new HttpError(400, '請填寫名稱');

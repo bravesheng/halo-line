@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { MAX_OPEN_BOOKINGS_PER_CUSTOMER } from '@/config/salon';
 import { availableDates, todayYmd } from '@/lib/booking/dates';
-import type { BookingInput, ConfirmInput } from '@/lib/booking/schema';
-import { normalizeSlots } from '@/lib/booking/slots';
+import type { BookingInput, ConfirmInput, StoreBookingInput } from '@/lib/booking/schema';
+import { isValidSlot, normalizeSlots } from '@/lib/booking/slots';
 import { isUniqueViolation, prisma } from '@/lib/db';
 import { liffUrl } from '@/lib/env';
 import {
@@ -405,4 +406,103 @@ export async function notifyStoreExpired(bookingIds: number[]): Promise<void> {
     if (!b) continue;
     await sendToStaff(proposalExpiredPayload(b), 'W11_store_expired');
   }
+}
+
+// ---------------------------------------------------------------------------
+// 店家代客建立預約（後台）
+// ---------------------------------------------------------------------------
+
+export interface StoreBookingResult {
+  booking: Booking;
+  created: boolean;
+  /** M4 預約成功卡片是否成功推送；false 時請店家改用電話告知 */
+  notified: boolean;
+}
+
+async function wasConfirmNotified(bookingId: number): Promise<boolean> {
+  return (await prisma.messageLog.count({ where: { bookingId, template: 'M4_confirmed', ok: true } })) > 0;
+}
+
+/**
+ * 店家在後台替顧客建立預約：
+ * - 只限已加入官方帳號的顧客（customers 有資料且未封鎖），否則 LINE 通知送不到
+ * - 直接成立為 confirmed，推送 M4 預約成功卡片；隔日提醒由既有排程處理
+ * - 不受顧客自助預約的「明天起三週內」與「同時最多 2 筆」限制，店家自行判斷
+ * - 帶 idempotencyKey 時重送回同一筆（後台表單重試用）
+ */
+export async function createBookingByStore(
+  input: StoreBookingInput,
+  actorId: string,
+  idempotencyKey?: string,
+): Promise<StoreBookingResult> {
+  if (input.date < todayYmd()) throw new HttpError(400, '預約日期不能是過去的日期');
+
+  const customer = await prisma.customer.findUnique({ where: { lineUserId: input.lineUserId } });
+  if (!customer) throw new HttpError(404, '找不到這位顧客：請先請顧客把官方帳號加為好友，或傳一則訊息給官方帳號');
+  if (!customer.isFollowing) throw new HttpError(409, '這位顧客已封鎖或移除官方帳號，LINE 通知會送不到；請顧客重新加入後再建立');
+
+  const key = `store-${idempotencyKey ?? randomUUID()}`;
+  const idemWhere = { lineUserId_idempotencyKey: { lineUserId: customer.lineUserId, idempotencyKey: key } };
+  if (idempotencyKey) {
+    const existing = await prisma.booking.findUnique({ where: idemWhere });
+    if (existing) return { booking: existing, created: false, notified: await wasConfirmNotified(existing.id) };
+  }
+
+  await prisma.customer.update({
+    where: { id: customer.id },
+    data: { lastName: input.customerName, lastPhone: input.phone },
+  });
+
+  let booking: Booking;
+  try {
+    booking = await prisma.booking.create({
+      data: {
+        customerId: customer.id,
+        lineUserId: customer.lineUserId,
+        idempotencyKey: key,
+        customerName: input.customerName,
+        phone: input.phone,
+        serviceTarget: input.serviceTarget,
+        services: input.services,
+        designer: input.designer,
+        preferredDates: [input.date],
+        preferredSlots: isValidSlot(input.startTime) ? [input.startTime] : [],
+        status: 'confirmed',
+        confirmedDate: input.date,
+        confirmedStartTime: input.startTime,
+        confirmedDesigner: input.designer,
+        storeNote: input.note ?? null,
+        events: {
+          create: {
+            actor: 'store',
+            actorId,
+            action: 'store_created',
+            payload: { date: input.date, startTime: input.startTime, designer: input.designer, note: input.note ?? null },
+          },
+        },
+      },
+    });
+  } catch (e) {
+    if (idempotencyKey && isUniqueViolation(e)) {
+      const again = await prisma.booking.findUnique({ where: idemWhere });
+      if (again) return { booking: again, created: false, notified: await wasConfirmNotified(again.id) };
+    }
+    throw e;
+  }
+
+  const notified = await push(
+    booking.lineUserId,
+    [
+      buildConfirmedFlex({
+        id: booking.id,
+        confirmedDate: input.date,
+        confirmedStartTime: input.startTime,
+        confirmedDesigner: input.designer,
+        services: booking.services,
+        customerName: booking.customerName,
+      }),
+    ],
+    { template: 'M4_confirmed', bookingId: booking.id },
+  );
+  return { booking, created: true, notified };
 }

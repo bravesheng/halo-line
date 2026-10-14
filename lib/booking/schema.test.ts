@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookingInputSchema, confirmInputSchema, firstIssueMessage, normalizePhone } from './schema';
+import { bookingInputSchema, confirmInputSchema, firstIssueMessage, normalizePhone, storeBookingInputSchema } from './schema';
 
 const valid = {
   services: ['wash', 'cut'],
@@ -44,5 +44,46 @@ describe('bookingInputSchema', () => {
   it('confirmInputSchema', () => {
     expect(confirmInputSchema.safeParse({ date: '2026-10-20', startTime: '14:00', designer: 'gavin' }).success).toBe(true);
     expect(confirmInputSchema.safeParse({ date: '2026-10-20', startTime: '14:00', designer: 'nobody' }).success).toBe(false);
+  });
+});
+
+describe('storeBookingInputSchema（店家代客建立）', () => {
+  const valid = {
+    lineUserId: `U${'a'.repeat(32)}`,
+    customerName: ' 陳小姐 ',
+    phone: '0987-654 321',
+    services: ['cut'],
+    designer: 'yoco',
+    date: '2026-10-20',
+    startTime: '14:00',
+  };
+
+  it('正常資料通過；服務對象預設本人、姓名電話正規化', () => {
+    const r = storeBookingInputSchema.safeParse(valid);
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.serviceTarget).toBe('self');
+      expect(r.data.customerName).toBe('陳小姐');
+      expect(r.data.phone).toBe('0987654321');
+      expect(r.data.note).toBeUndefined();
+    }
+  });
+
+  it('錯誤資料給出中文訊息', () => {
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ ...valid, lineUserId: 'abc' }, 'LINE userId 格式錯誤'],
+      [{ ...valid, services: [] }, '請至少選擇一項服務'],
+      [{ ...valid, designer: null }, '請選擇設計師'],
+      [{ ...valid, date: '2026-02-30' }, '日期格式錯誤'],
+      [{ ...valid, startTime: '25:00' }, '時間格式錯誤'],
+      [{ ...valid, startTime: '9:30' }, '時間格式錯誤'],
+      [{ ...valid, phone: '02-1234-5678' }, '手機號碼需為 09 開頭共 10 碼'],
+      [{ ...valid, note: 'x'.repeat(201) }, ''],
+    ];
+    for (const [input, msg] of cases) {
+      const r = storeBookingInputSchema.safeParse(input);
+      expect(r.success, JSON.stringify(input)).toBe(false);
+      if (!r.success && msg) expect(firstIssueMessage(r.error)).toBe(msg);
+    }
   });
 });

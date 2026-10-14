@@ -8,8 +8,21 @@ export function normalizePhone(input: string): string {
   return input.replace(/[\s-]/g, '');
 }
 
+/** LINE userId：U 開頭加 32 碼十六進位 */
+export const LINE_USER_ID_RE = /^U[0-9a-f]{32}$/;
+
+const servicesSchema = z
+  .array(z.enum(SERVICE_CODES, { error: '服務項目不在清單內' }))
+  .min(1, '請至少選擇一項服務')
+  .max(SERVICE_CODES.length);
+const customerNameSchema = z.string().trim().min(1, '請填寫姓名').max(30, '姓名過長');
+const phoneSchema = z
+  .string()
+  .transform(normalizePhone)
+  .pipe(z.string().regex(/^09\d{8}$/, '手機號碼需為 09 開頭共 10 碼'));
+
 export const bookingInputSchema = z.object({
-  services: z.array(z.enum(SERVICE_CODES, { error: '服務項目不在清單內' })).min(1, '請至少選擇一項服務').max(SERVICE_CODES.length),
+  services: servicesSchema,
   designer: z.enum(DESIGNER_CODES, { error: '請選擇設計師' }).nullable(),
   preferredDates: z
     .array(z.string().refine(isYmd, '日期格式錯誤'))
@@ -20,11 +33,8 @@ export const bookingInputSchema = z.object({
     .min(1, '請至少選擇一個時段')
     .max(17),
   serviceTarget: z.enum(SERVICE_TARGET_CODES, { error: '請選擇服務對象' }),
-  customerName: z.string().trim().min(1, '請填寫姓名').max(30, '姓名過長'),
-  phone: z
-    .string()
-    .transform(normalizePhone)
-    .pipe(z.string().regex(/^09\d{8}$/, '手機號碼需為 09 開頭共 10 碼')),
+  customerName: customerNameSchema,
+  phone: phoneSchema,
 });
 
 export type BookingInput = z.infer<typeof bookingInputSchema>;
@@ -61,3 +71,17 @@ export const proposeInputSchema = z.object({
   expiresInHours: z.number().int().min(1).max(168).default(24),
 });
 export type ProposeInput = z.infer<typeof proposeInputSchema>;
+
+/** 店家在後台代客建立預約：直接成立為已確認，所以日期、時間、設計師都必填 */
+export const storeBookingInputSchema = z.object({
+  lineUserId: z.string().regex(LINE_USER_ID_RE, 'LINE userId 格式錯誤'),
+  customerName: customerNameSchema,
+  phone: phoneSchema,
+  serviceTarget: z.enum(SERVICE_TARGET_CODES, { error: '請選擇服務對象' }).default('self'),
+  services: servicesSchema,
+  designer: z.enum(DESIGNER_CODES, { error: '請選擇設計師' }),
+  date: z.string().refine(isYmd, '日期格式錯誤'),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式錯誤'),
+  note: z.string().trim().max(200).optional(),
+});
+export type StoreBookingInput = z.infer<typeof storeBookingInputSchema>;

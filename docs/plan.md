@@ -288,6 +288,7 @@ const ctx = liff.getContext();       // type === 'utou' 才能 sendMessages
 |---|---|
 | 待處理 | `submitted`、`customer_rejected`、`expired` 的預約，依送出時間排序，顯示等待時長 |
 | 預約詳情 | 顧客資料（含撥號）、需求、同一顧客的歷史預約；操作：**確認**（日期＋開始時間＋設計師）、**提出替代時段**（1～3 組日期＋時間＋設計師，期限預設 24 小時）、**婉拒**（原因）、**取消**（已確認者） |
+| 新增預約 | 店家代客建立：從最近互動的顧客挑人（可用 LINE 名稱／姓名／電話搜尋，已封鎖者不可選），填服務、設計師、日期時間後直接成立為 `confirmed` 並 Push M4；不受「明天起三週內」與「同時 2 筆」限制 |
 | 近期預約 | `confirmed` 依日期排序，可切換設計師；用來核對排班與提醒狀態 |
 | 系統 | 本月訊息額度使用量（LINE quota API）、最近一次提醒排程結果 |
 
@@ -367,6 +368,8 @@ export async function POST(req: Request) {
 | POST | `/api/admin/auth/line` | ID Token → session |
 | GET | `/api/admin/bookings?view=pending\|upcoming` | 清單（讀取時順手把逾期提案標為 `expired`） |
 | GET | `/api/admin/bookings/:id` | 詳情＋事件紀錄 |
+| POST | `/api/admin/bookings` | 店家代客建立預約：`{ lineUserId, customerName, phone, serviceTarget?, services, designer, date, startTime, note? }`，直接 `confirmed` → M4；`Idempotency-Key` 重送回同一筆 |
+| GET | `/api/admin/customers?q=` | 挑選顧客：最近互動的 50 位，可用 LINE 名稱／姓名／電話搜尋 |
 | POST | `/api/admin/bookings/:id/confirm` | `{ date, start_time, designer }` → M4 |
 | POST | `/api/admin/bookings/:id/propose` | `{ options: [{date,start_time,designer}], expires_in_hours }` → M5 |
 | POST | `/api/admin/bookings/:id/decline` | `{ reason }` → M6 |

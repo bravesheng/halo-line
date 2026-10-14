@@ -57,6 +57,11 @@ export function AdminHome() {
 
   return (
     <div>
+      <div className="mb-3 flex justify-end">
+        <Link href="/admin/bookings/new" className="rounded-lg bg-rose-700 px-3 py-1.5 text-sm font-medium text-white">
+          ＋ 新增預約
+        </Link>
+      </div>
       <nav className="mb-4 flex gap-2 overflow-x-auto">
         {VIEWS.map((v) => (
           <button

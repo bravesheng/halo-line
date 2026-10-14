@@ -91,3 +91,4 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> NEXT_PUBLIC_LIFF_ID_BOOK=<正式 LIFF I
 - [x] Phase 2：替代時段與自動確認、顧客自助取消、我的預約、逾期通知
 - [x] 店家通知改為 Web Push（PWA）：後台可加入主畫面、每台裝置訂閱、測試通知
 - [x] Rich Menu：線上預約／我的預約／店家資訊三格，以程式部署
+- [x] 後台代客建立預約：從最近互動的顧客中挑人（可搜尋名稱／電話），直接建立為已確認並以 LINE 通知；只限已加好友的顧客

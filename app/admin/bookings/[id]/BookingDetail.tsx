@@ -26,6 +26,7 @@ interface Detail extends BookingLike {
 
 const ACTION_LABEL: Record<string, string> = {
   submitted: '顧客送出申請',
+  store_created: '店家代客建立（直接確認）',
   confirmed: '店家確認',
   declined: '店家婉拒',
   cancelled: '取消',
@@ -115,6 +116,7 @@ export function BookingDetail({ id }: { id: number }) {
       {toast && <Notice kind="success">{toast}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {!data.customer.isFollowing && <Notice kind="error">顧客已封鎖官方帳號，LINE 通知會送不到，請電話聯繫。</Notice>}
+      {data.events.some((e) => e.action === 'store_created') && <Notice kind="info">這筆預約由店家在後台代客建立。</Notice>}
 
       {data.status === 'confirmed' && (
         <Notice kind="success">

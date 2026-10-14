@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useCatalog } from '@/components/admin/AdminShell';
 import { STATUS_LABEL, confirmedText, relativeTime, type BookingLike } from '@/components/admin/format';
 import { detectPushSupport, getExistingSubscription } from '@/components/admin/push-client';
 import { formatDateListZh } from '@/lib/booking/dates';
@@ -16,6 +17,7 @@ const VIEWS = [
 type View = (typeof VIEWS)[number]['key'];
 
 export function AdminHome() {
+  const catalog = useCatalog();
   const [view, setView] = useState<View>('pending');
   const [bookings, setBookings] = useState<BookingLike[] | null>(null);
   const [error, setError] = useState('');
@@ -88,8 +90,8 @@ export function AdminHome() {
         </p>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      {bookings === null && !error && <p className="text-sm text-gray-500">載入中…</p>}
-      {bookings && bookings.length === 0 && <p className="text-sm text-gray-500">目前沒有資料</p>}
+      {bookings === null && !error && <p className="text-sm text-gray-600">載入中…</p>}
+      {bookings && bookings.length === 0 && <p className="text-sm text-gray-600">目前沒有資料</p>}
       <ul className="space-y-2">
         {bookings?.map((b) => {
           const st = STATUS_LABEL[b.status] ?? { label: b.status, cls: 'bg-gray-100' };
@@ -102,9 +104,9 @@ export function AdminHome() {
                   </span>
                   <span className={`rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
                 </div>
-                <div className="mt-1 text-sm text-gray-700">{serviceLabels(b.services)}</div>
-                <div className="mt-1 text-xs text-gray-500">
-                  {b.status === 'confirmed' ? confirmedText(b) : formatDateListZh(b.preferredDates)} · {relativeTime(b.createdAt)}
+                <div className="mt-1 text-sm text-gray-700">{serviceLabels(b.services, catalog)}</div>
+                <div className="mt-1 text-xs text-gray-600">
+                  {b.status === 'confirmed' ? confirmedText(b, catalog) : formatDateListZh(b.preferredDates)} · {relativeTime(b.createdAt)}
                 </div>
               </Link>
             </li>
@@ -112,7 +114,7 @@ export function AdminHome() {
         })}
       </ul>
       {quota && (
-        <p className="mt-6 text-xs text-gray-500">
+        <p className="mt-6 text-xs text-gray-600">
           本月 Push 用量 {quota.used}
           {quota.limit !== null ? ` / ${quota.limit}` : ''} 則
           {quota.used >= quota.warnAt && <span className="ml-1 text-red-600">已接近免費額度上限</span>}

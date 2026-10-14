@@ -74,7 +74,7 @@ export function StaffPage() {
   const isOwner = data?.admins.some((a) => a.source === 'env' && a.lineUserId === me?.userId) ?? false;
 
   if (error && !data) return <Notice kind="error">{error}</Notice>;
-  if (!data) return <p className="text-sm text-gray-500">載入中…</p>;
+  if (!data) return <p className="text-sm text-gray-600">載入中…</p>;
 
   return (
     <div className="space-y-6">
@@ -91,9 +91,9 @@ export function StaffPage() {
               <div>
                 <div className="font-medium">
                   {a.name}{' '}
-                  <span className="text-xs text-gray-500">{a.source === 'env' ? '擁有者' : a.isActive ? '店員' : '已停用'}</span>
+                  <span className="text-xs text-gray-600">{a.source === 'env' ? '擁有者' : a.isActive ? '店員' : '已停用'}</span>
                 </div>
-                <div className="text-xs text-gray-500">{shortId(a.lineUserId)}</div>
+                <div className="text-xs text-gray-600">{shortId(a.lineUserId)}</div>
               </div>
               {a.source === 'db' && isOwner ? (
                 <div className="flex shrink-0 items-center gap-2 text-xs">
@@ -116,7 +116,7 @@ export function StaffPage() {
                   </button>
                 </div>
               ) : (
-                <span className="text-xs text-gray-500">{a.notifyNewBooking ? '收通知' : '不收通知'}</span>
+                <span className="text-xs text-gray-600">{a.notifyNewBooking ? '收通知' : '不收通知'}</span>
               )}
             </li>
           ))}
@@ -126,9 +126,9 @@ export function StaffPage() {
       {isOwner && (
         <section>
           <h2 className="mb-1 text-sm font-semibold text-gray-700">最近與官方帳號互動的帳號</h2>
-          <p className="mb-2 text-xs text-gray-500">請對方先把官方帳號加為好友或傳一則訊息，就會出現在這裡。</p>
+          <p className="mb-2 text-xs text-gray-600">請對方先把官方帳號加為好友或傳一則訊息，就會出現在這裡。</p>
           <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
-            {data.recentCustomers.length === 0 && <li className="px-3 py-2 text-gray-500">還沒有資料</li>}
+            {data.recentCustomers.length === 0 && <li className="px-3 py-2 text-gray-600">還沒有資料</li>}
             {data.recentCustomers.map((c) => (
               <li key={c.lineUserId} className="flex items-center justify-between gap-3 px-3 py-2">
                 <div className="flex items-center gap-2">
@@ -140,14 +140,14 @@ export function StaffPage() {
                   )}
                   <div>
                     <div className="font-medium">{c.displayName || '（無名稱）'}</div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-gray-600">
                       {shortId(c.lineUserId)} · {relativeTime(c.updatedAt)}
                       {!c.isFollowing && ' · 已封鎖'}
                     </div>
                   </div>
                 </div>
                 {c.isAdmin ? (
-                  <span className="text-xs text-gray-500">已是人員</span>
+                  <span className="text-xs text-gray-600">已是人員</span>
                 ) : (
                   <button
                     type="button"

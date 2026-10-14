@@ -1,4 +1,4 @@
-import { SLOT_END, SLOT_START, SLOT_STEP_MIN } from '@/config/salon';
+import { AFTERNOON_START, SLOT_END, SLOT_START, SLOT_STEP_MIN } from '@/config/salon';
 
 export function toMinutes(hhmm: string): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
@@ -26,6 +26,18 @@ export const ALL_SLOTS: readonly string[] = generateSlots();
 
 export function isValidSlot(slot: string): boolean {
   return ALL_SLOTS.includes(slot);
+}
+
+export type SlotPeriod = 'morning' | 'afternoon';
+
+/** 13:00（AFTERNOON_START）之前算上午，之後算下午 */
+export function slotPeriod(slot: string, afternoonStart = AFTERNOON_START): SlotPeriod {
+  return toMinutes(slot) < toMinutes(afternoonStart) ? 'morning' : 'afternoon';
+}
+
+/** 某個時段群組（上午／下午）內的全部時段，供表單「上午時段皆可」「下午時段皆可」使用 */
+export function slotsOfPeriod(period: SlotPeriod, slots: readonly string[] = ALL_SLOTS): string[] {
+  return slots.filter((s) => slotPeriod(s) === period);
 }
 
 /** 去重、過濾無效值、依時間排序 */

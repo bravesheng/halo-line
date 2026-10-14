@@ -24,7 +24,8 @@ describe('bookingInputSchema', () => {
   it('錯誤資料給出中文訊息', () => {
     const cases: Array<[Record<string, unknown>, string]> = [
       [{ ...valid, services: [] }, '請至少選擇一項服務'],
-      [{ ...valid, services: ['perm'] }, ''],
+      [{ ...valid, services: [''] }, '服務項目格式錯誤'],
+      [{ ...valid, designer: '' }, '請選擇設計師'],
       [{ ...valid, preferredDates: ['2026-13-01'] }, '日期格式錯誤'],
       [{ ...valid, preferredSlots: ['10:45'] }, '時段不在可選範圍'],
       [{ ...valid, phone: '0212345678' }, '手機號碼需為 09 開頭共 10 碼'],
@@ -41,9 +42,13 @@ describe('bookingInputSchema', () => {
     expect(normalizePhone('0903-141-633')).toBe('0903141633');
   });
 
-  it('confirmInputSchema', () => {
+  it('confirmInputSchema：設計師必填；是否在清單內由 service 層對照資料庫', () => {
     expect(confirmInputSchema.safeParse({ date: '2026-10-20', startTime: '14:00', designer: 'gavin' }).success).toBe(true);
-    expect(confirmInputSchema.safeParse({ date: '2026-10-20', startTime: '14:00', designer: 'nobody' }).success).toBe(false);
+    expect(confirmInputSchema.safeParse({ date: '2026-10-20', startTime: '14:00', designer: 'nobody' }).success).toBe(true);
+    const r = confirmInputSchema.safeParse({ date: '2026-10-20', startTime: '14:00', designer: '' });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(firstIssueMessage(r.error)).toBe('請選擇設計師');
+    expect(confirmInputSchema.safeParse({ date: '2026-10-20', startTime: '24:00', designer: 'gavin' }).success).toBe(false);
   });
 });
 
@@ -69,11 +74,17 @@ describe('storeBookingInputSchema（店家代客建立）', () => {
     }
   });
 
+  it('設計師可以不指定（null）', () => {
+    const r = storeBookingInputSchema.safeParse({ ...valid, designer: null });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.designer).toBeNull();
+  });
+
   it('錯誤資料給出中文訊息', () => {
     const cases: Array<[Record<string, unknown>, string]> = [
       [{ ...valid, lineUserId: 'abc' }, 'LINE userId 格式錯誤'],
       [{ ...valid, services: [] }, '請至少選擇一項服務'],
-      [{ ...valid, designer: null }, '請選擇設計師'],
+      [{ ...valid, designer: '' }, '請選擇設計師'],
       [{ ...valid, date: '2026-02-30' }, '日期格式錯誤'],
       [{ ...valid, startTime: '25:00' }, '時間格式錯誤'],
       [{ ...valid, startTime: '9:30' }, '時間格式錯誤'],

@@ -24,6 +24,7 @@ import {
 import { bookingSummaryRows } from '@/lib/booking/format';
 import { buildEntryFlex } from '@/lib/line/flex/entry';
 import { reply } from '@/lib/line/send';
+import { loadCatalog } from '@/lib/admin/catalog';
 
 export async function handleEvents(events: webhook.Event[]): Promise<void> {
   for (const ev of events) {
@@ -138,7 +139,7 @@ async function onMyBookings(userId: string, replyToken: string): Promise<void> {
     });
     return;
   }
-  await reply(replyToken, [buildMyBookingsFlex(items)], { template: 'M12_my_bookings', toUserId: userId });
+  await reply(replyToken, [buildMyBookingsFlex(items, await loadCatalog())], { template: 'M12_my_bookings', toUserId: userId });
 }
 
 /** 顧客從 LIFF 送出「預約申請 #編號」：比對編號與 userId，免費回覆摘要 */
@@ -157,7 +158,7 @@ async function onBookingRequest(userId: string, replyToken: string, code: number
     return;
   }
   await markChatMessageReceived(booking.id);
-  await reply(replyToken, [buildSummaryFlex(booking)], {
+  await reply(replyToken, [buildSummaryFlex(booking, await loadCatalog())], {
     template: 'M2_summary',
     toUserId: userId,
     bookingId: booking.id,
@@ -207,14 +208,17 @@ async function onPostback(ev: webhook.PostbackEvent): Promise<void> {
       await reply(
         replyToken,
         [
-          buildConfirmedFlex({
-            id: b.id,
-            confirmedDate: b.confirmedDate ?? '',
-            confirmedStartTime: b.confirmedStartTime ?? '',
-            confirmedDesigner: b.confirmedDesigner,
-            services: b.services,
-            customerName: b.customerName,
-          }),
+          buildConfirmedFlex(
+            {
+              id: b.id,
+              confirmedDate: b.confirmedDate ?? '',
+              confirmedStartTime: b.confirmedStartTime ?? '',
+              confirmedDesigner: b.confirmedDesigner,
+              services: b.services,
+              customerName: b.customerName,
+            },
+            await loadCatalog(),
+          ),
         ],
         { ...meta, template: 'M4_confirmed_reply' },
       );
@@ -230,7 +234,7 @@ async function onPostback(ev: webhook.PostbackEvent): Promise<void> {
       const b = await findBookingForUser(data.b, userId);
       if (!b) return stale(undefined);
       if (!isCustomerCancellable(b.status)) return stale(b.status);
-      const summary = bookingSummaryRows(b)
+      const summary = bookingSummaryRows(b, await loadCatalog())
         .slice(0, 3)
         .map(([k, v]) => `${k}：${v}`)
         .join('\n');

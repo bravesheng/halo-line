@@ -1,6 +1,7 @@
 import { formatDateListZh, formatDateZh } from '@/lib/booking/dates';
 import { designerLabel, serviceLabels, targetLabel } from '@/lib/booking/format';
 import { formatSlotStarts } from '@/lib/booking/slots';
+import type { Catalog } from '@/lib/catalog';
 
 export const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
   submitted: { label: '待處理', cls: 'bg-amber-100 text-amber-800' },
@@ -31,10 +32,10 @@ export interface BookingLike {
   customer?: { displayName: string | null };
 }
 
-export function requestRows(b: BookingLike): Array<[string, string]> {
+export function requestRows(b: BookingLike, catalog: Catalog): Array<[string, string]> {
   return [
-    ['服務', serviceLabels(b.services)],
-    ['設計師', designerLabel(b.designer)],
+    ['服務', serviceLabels(b.services, catalog)],
+    ['設計師', designerLabel(b.designer, catalog)],
     ['希望日期', formatDateListZh(b.preferredDates, 21)],
     ['希望時段', formatSlotStarts(b.preferredSlots)],
     ['服務對象', targetLabel(b.serviceTarget)],
@@ -43,9 +44,9 @@ export function requestRows(b: BookingLike): Array<[string, string]> {
   ];
 }
 
-export function confirmedText(b: BookingLike): string {
+export function confirmedText(b: BookingLike, catalog: Catalog): string {
   if (!b.confirmedDate) return '';
-  return `${formatDateZh(b.confirmedDate)} ${b.confirmedStartTime ?? ''} ${designerLabel(b.confirmedDesigner)}`;
+  return `${formatDateZh(b.confirmedDate)} ${b.confirmedStartTime ?? ''} ${designerLabel(b.confirmedDesigner, catalog)}`;
 }
 
 export function relativeTime(iso: string): string {

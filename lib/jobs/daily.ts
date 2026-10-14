@@ -1,4 +1,5 @@
 import { NOTIFY } from '@/config/salon';
+import { loadCatalog } from '@/lib/admin/catalog';
 import { addDays, todayYmd } from '@/lib/booking/dates';
 import { expireDueProposalIds, notifyStoreExpired } from '@/lib/booking/service';
 import { prisma } from '@/lib/db';
@@ -29,15 +30,20 @@ async function sendReminders(targetDate: string): Promise<number> {
     where: { status: 'confirmed', confirmedDate: targetDate, reminderSentAt: null, customer: { isFollowing: true } },
   });
   let sent = 0;
+  if (bookings.length === 0) return 0;
+  const catalog = await loadCatalog();
   for (const b of bookings) {
-    const message = buildReminderFlex({
-      id: b.id,
-      confirmedDate: targetDate,
-      confirmedStartTime: b.confirmedStartTime ?? '',
-      confirmedDesigner: b.confirmedDesigner ?? b.designer,
-      services: b.services,
-      customerName: b.customerName,
-    });
+    const message = buildReminderFlex(
+      {
+        id: b.id,
+        confirmedDate: targetDate,
+        confirmedStartTime: b.confirmedStartTime ?? '',
+        confirmedDesigner: b.confirmedDesigner ?? b.designer,
+        services: b.services,
+        customerName: b.customerName,
+      },
+      catalog,
+    );
     const ok = await push(b.lineUserId, [message], { template: 'M9_reminder', bookingId: b.id });
     if (ok) {
       await prisma.booking.update({ where: { id: b.id }, data: { reminderSentAt: new Date() } });

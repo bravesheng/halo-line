@@ -22,23 +22,12 @@ export const STORE = {
   notes: ['請提前 5 分鐘到店', '如需更改或取消，請來電告知'],
 } as const;
 
-export const SERVICES = [
-  { code: 'wash', label: '洗髮' },
-  { code: 'cut', label: '剪髮' },
-  { code: 'color', label: '染髮' },
-  { code: 'treatment', label: '護髮' },
-  { code: 'scalp', label: '頭皮護理' },
-] as const;
-export type ServiceCode = (typeof SERVICES)[number]['code'];
-export const SERVICE_CODES = SERVICES.map((s) => s.code) as [ServiceCode, ...ServiceCode[]];
+/**
+ * 服務項目與設計師清單存在資料庫（services、designers 資料表），由後台「設定」頁維護；
+ * 初始資料在 prisma/migrations 的 catalog migration 內。
+ */
 
-export const DESIGNERS = [
-  { code: 'gavin', label: 'Gavin' },
-  { code: 'yoco', label: 'Yoco' },
-] as const;
-export type DesignerCode = (typeof DESIGNERS)[number]['code'];
-export const DESIGNER_CODES = DESIGNERS.map((d) => d.code) as [DesignerCode, ...DesignerCode[]];
-/** 表單上「不指定」的顯示文字；資料庫以 null 表示 */
+/** 表單上設計師「不指定」的顯示文字；資料庫以 null 表示 */
 export const DESIGNER_ANY_LABEL = '不指定';
 
 export const SERVICE_TARGETS = [
@@ -56,6 +45,8 @@ export const SERVICE_TARGET_CODES = SERVICE_TARGETS.map((t) => t.code) as [
 export const SLOT_START = '10:30';
 export const SLOT_END = '18:30';
 export const SLOT_STEP_MIN = 30;
+/** 「上午時段皆可」「下午時段皆可」的分界：此時間（含）之後算下午 */
+export const AFTERNOON_START = '13:00';
 
 /** 希望日期：明天起 3 週內 */
 export const BOOKING_WINDOW_DAYS = 21;

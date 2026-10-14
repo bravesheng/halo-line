@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { MAX_OPEN_BOOKINGS_PER_CUSTOMER } from '@/config/salon';
+import { assertActiveDesigner, assertActiveServices, loadCatalog } from '@/lib/admin/catalog';
 import { availableDates, todayYmd } from '@/lib/booking/dates';
 import type { BookingInput, ConfirmInput, StoreBookingInput } from '@/lib/booking/schema';
 import { isValidSlot, normalizeSlots } from '@/lib/booking/slots';
@@ -41,6 +42,9 @@ export async function createBooking(
   }
   const slots = normalizeSlots(input.preferredSlots);
   if (slots.length === 0) throw new HttpError(400, '請至少選擇一個時段');
+  const catalog = await loadCatalog();
+  assertActiveServices(input.services, catalog);
+  assertActiveDesigner(input.designer, catalog);
 
   const customer = await prisma.customer.upsert({
     where: { lineUserId: user.userId },
@@ -102,7 +106,7 @@ export async function createBooking(
 
 /** 店家通知：Web Push 給所有人員已開啟通知的裝置 */
 export async function notifyStoreNewBooking(booking: Booking): Promise<void> {
-  await sendToStaff(newBookingPayload(booking), 'W3_store_new');
+  await sendToStaff(newBookingPayload(booking, await loadCatalog()), 'W3_store_new');
 }
 
 export async function findBookingForUser(id: number, userId: string): Promise<Booking | null> {
@@ -121,13 +125,15 @@ export async function sendSummaryFallback(id: number, userId: string): Promise<'
   const booking = await findBookingForUser(id, userId);
   if (!booking) throw new HttpError(404, '找不到預約');
   if (booking.chatMessageReceivedAt || booking.summarySentAt) return 'already';
-  const ok = await push(userId, [buildSummaryFlex(booking)], { template: 'M7_summary_fallback', bookingId: id });
+  const ok = await push(userId, [buildSummaryFlex(booking, await loadCatalog())], { template: 'M7_summary_fallback', bookingId: id });
   if (!ok) return 'failed';
   await prisma.booking.update({ where: { id }, data: { summarySentAt: new Date() } });
   return 'sent';
 }
 
 export async function confirmBooking(id: number, input: ConfirmInput, actorId: string): Promise<Booking> {
+  const catalog = await loadCatalog();
+  assertActiveDesigner(input.designer, catalog);
   const updated = await prisma.booking.updateMany({
     where: { id, status: { in: OPEN_STATUSES } },
     data: {
@@ -155,14 +161,17 @@ export async function confirmBooking(id: number, input: ConfirmInput, actorId: s
   await push(
     booking.lineUserId,
     [
-      buildConfirmedFlex({
-        id: booking.id,
-        confirmedDate: input.date,
-        confirmedStartTime: input.startTime,
-        confirmedDesigner: input.designer,
-        services: booking.services,
-        customerName: booking.customerName,
-      }),
+      buildConfirmedFlex(
+        {
+          id: booking.id,
+          confirmedDate: input.date,
+          confirmedStartTime: input.startTime,
+          confirmedDesigner: input.designer,
+          services: booking.services,
+          customerName: booking.customerName,
+        },
+        catalog,
+      ),
     ],
     { template: 'M4_confirmed', bookingId: id },
   );
@@ -280,7 +289,13 @@ export async function notifyStoreEvent(bookingId: number, kind: 'picked' | 'reje
   if (kind === 'picked' && !NOTIFY.storeOnCustomerPick) return;
   const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
   if (!booking) return;
-  const payload = { picked: customerPickedPayload, rejected: customerRejectedPayload, cancelled: customerCancelledPayload }[kind](booking);
+  const catalog = await loadCatalog();
+  const payload =
+    kind === 'picked'
+      ? customerPickedPayload(booking, catalog)
+      : kind === 'rejected'
+        ? customerRejectedPayload(booking)
+        : customerCancelledPayload(booking, catalog);
   await sendToStaff(payload, `W11_store_${kind}`);
 }
 
@@ -289,6 +304,8 @@ export async function proposeAlternatives(id: number, input: ProposeInput, actor
   const today = todayYmd();
   const options = input.options.slice(0, PROPOSAL_MAX_OPTIONS);
   if (options.some((o) => o.date < today)) throw new HttpError(400, '替代時段不能是過去的日期');
+  const catalog = await loadCatalog();
+  for (const o of options) assertActiveDesigner(o.designer, catalog);
   const expiresAt = new Date(Date.now() + input.expiresInHours * 3600 * 1000);
 
   const updated = await prisma.booking.updateMany({
@@ -309,7 +326,7 @@ export async function proposeAlternatives(id: number, input: ProposeInput, actor
   const booking = await prisma.booking.findUniqueOrThrow({ where: { id } });
   await push(
     booking.lineUserId,
-    [buildProposalFlex({ id, services: booking.services, options: options.map((o, i) => ({ seq: i + 1, ...o })), expiresAt })],
+    [buildProposalFlex({ id, services: booking.services, options: options.map((o, i) => ({ seq: i + 1, ...o })), expiresAt }, catalog)],
     { template: 'M5_proposal', bookingId: id },
   );
   return booking;
@@ -426,7 +443,7 @@ async function wasConfirmNotified(bookingId: number): Promise<boolean> {
 /**
  * 店家在後台替顧客建立預約：
  * - 只限已加入官方帳號的顧客（customers 有資料且未封鎖），否則 LINE 通知送不到
- * - 直接成立為 confirmed，推送 M4 預約成功卡片；隔日提醒由既有排程處理
+ * - 直接成立為 confirmed，推送 M4 預約成功卡片；隔日提醒由既有排程處理；設計師可不指定（null）
  * - 不受顧客自助預約的「明天起三週內」與「同時最多 2 筆」限制，店家自行判斷
  * - 帶 idempotencyKey 時重送回同一筆（後台表單重試用）
  */
@@ -436,6 +453,9 @@ export async function createBookingByStore(
   idempotencyKey?: string,
 ): Promise<StoreBookingResult> {
   if (input.date < todayYmd()) throw new HttpError(400, '預約日期不能是過去的日期');
+  const catalog = await loadCatalog();
+  assertActiveServices(input.services, catalog);
+  assertActiveDesigner(input.designer, catalog);
 
   const customer = await prisma.customer.findUnique({ where: { lineUserId: input.lineUserId } });
   if (!customer) throw new HttpError(404, '找不到這位顧客：請先請顧客把官方帳號加為好友，或傳一則訊息給官方帳號');
@@ -493,14 +513,17 @@ export async function createBookingByStore(
   const notified = await push(
     booking.lineUserId,
     [
-      buildConfirmedFlex({
-        id: booking.id,
-        confirmedDate: input.date,
-        confirmedStartTime: input.startTime,
-        confirmedDesigner: input.designer,
-        services: booking.services,
-        customerName: booking.customerName,
-      }),
+      buildConfirmedFlex(
+        {
+          id: booking.id,
+          confirmedDate: input.date,
+          confirmedStartTime: input.startTime,
+          confirmedDesigner: input.designer,
+          services: booking.services,
+          customerName: booking.customerName,
+        },
+        catalog,
+      ),
     ],
     { template: 'M4_confirmed', bookingId: booking.id },
   );

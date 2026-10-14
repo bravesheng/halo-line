@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DESIGNER_CODES, SERVICE_CODES, SERVICE_TARGET_CODES } from '@/config/salon';
+import { SERVICE_TARGET_CODES } from '@/config/salon';
 import { isYmd } from '@/lib/booking/dates';
 import { isValidSlot } from '@/lib/booking/slots';
 
@@ -11,23 +11,27 @@ export function normalizePhone(input: string): string {
 /** LINE userId：U 開頭加 32 碼十六進位 */
 export const LINE_USER_ID_RE = /^U[0-9a-f]{32}$/;
 
+/**
+ * 服務項目與設計師的 code 只檢查格式；是否在目前清單內（含停用）
+ * 由 service 層對照資料庫檢查（lib/admin/catalog 的 assertActive*）。
+ */
 const servicesSchema = z
-  .array(z.enum(SERVICE_CODES, { error: '服務項目不在清單內' }))
+  .array(z.string({ error: '服務項目格式錯誤' }).trim().min(1, '服務項目格式錯誤').max(40, '服務項目格式錯誤'))
   .min(1, '請至少選擇一項服務')
-  .max(SERVICE_CODES.length);
+  .max(20, '服務項目過多');
+const designerSchema = z.string({ error: '請選擇設計師' }).trim().min(1, '請選擇設計師').max(40, '設計師格式錯誤');
 const customerNameSchema = z.string().trim().min(1, '請填寫姓名').max(30, '姓名過長');
 const phoneSchema = z
   .string()
   .transform(normalizePhone)
   .pipe(z.string().regex(/^09\d{8}$/, '手機號碼需為 09 開頭共 10 碼'));
+const dateSchema = z.string().refine(isYmd, '日期格式錯誤');
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式錯誤');
 
 export const bookingInputSchema = z.object({
   services: servicesSchema,
-  designer: z.enum(DESIGNER_CODES, { error: '請選擇設計師' }).nullable(),
-  preferredDates: z
-    .array(z.string().refine(isYmd, '日期格式錯誤'))
-    .min(1, '請至少選擇一個日期')
-    .max(21),
+  designer: designerSchema.nullable(),
+  preferredDates: z.array(dateSchema).min(1, '請至少選擇一個日期').max(21),
   preferredSlots: z
     .array(z.string().refine(isValidSlot, '時段不在可選範圍'))
     .min(1, '請至少選擇一個時段')
@@ -40,9 +44,9 @@ export const bookingInputSchema = z.object({
 export type BookingInput = z.infer<typeof bookingInputSchema>;
 
 export const confirmInputSchema = z.object({
-  date: z.string().refine(isYmd, '日期格式錯誤'),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/, '時間格式錯誤'),
-  designer: z.enum(DESIGNER_CODES, { error: '請選擇設計師' }),
+  date: dateSchema,
+  startTime: timeSchema,
+  designer: designerSchema,
   note: z.string().trim().max(200).optional(),
 });
 export type ConfirmInput = z.infer<typeof confirmInputSchema>;
@@ -61,9 +65,9 @@ export const proposeInputSchema = z.object({
   options: z
     .array(
       z.object({
-        date: z.string().refine(isYmd, '日期格式錯誤'),
-        startTime: z.string().regex(/^\d{2}:\d{2}$/, '時間格式錯誤'),
-        designer: z.enum(DESIGNER_CODES, { error: '請選擇設計師' }),
+        date: dateSchema,
+        startTime: timeSchema,
+        designer: designerSchema,
       }),
     )
     .min(1, '請至少提供一組時段')
@@ -72,16 +76,16 @@ export const proposeInputSchema = z.object({
 });
 export type ProposeInput = z.infer<typeof proposeInputSchema>;
 
-/** 店家在後台代客建立預約：直接成立為已確認，所以日期、時間、設計師都必填 */
+/** 店家在後台代客建立預約：直接成立為已確認，日期與時間必填；設計師可「不指定」（null） */
 export const storeBookingInputSchema = z.object({
   lineUserId: z.string().regex(LINE_USER_ID_RE, 'LINE userId 格式錯誤'),
   customerName: customerNameSchema,
   phone: phoneSchema,
   serviceTarget: z.enum(SERVICE_TARGET_CODES, { error: '請選擇服務對象' }).default('self'),
   services: servicesSchema,
-  designer: z.enum(DESIGNER_CODES, { error: '請選擇設計師' }),
-  date: z.string().refine(isYmd, '日期格式錯誤'),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式錯誤'),
+  designer: designerSchema.nullable(),
+  date: dateSchema,
+  startTime: timeSchema,
   note: z.string().trim().max(200).optional(),
 });
 export type StoreBookingInput = z.infer<typeof storeBookingInputSchema>;

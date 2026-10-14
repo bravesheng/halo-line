@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { useCatalog } from '@/components/admin/AdminShell';
 import { relativeTime } from '@/components/admin/format';
 import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
-import { DESIGNERS, SERVICES, SERVICE_TARGETS } from '@/config/salon';
+import { DESIGNER_ANY_LABEL, SERVICE_TARGETS } from '@/config/salon';
 import { formatDateZh, isClosedDay, isYmd, todayYmd } from '@/lib/booking/dates';
 import { ALL_SLOTS } from '@/lib/booking/slots';
+import { activeItems } from '@/lib/catalog';
 
 interface Customer {
   lineUserId: string;
@@ -35,7 +37,8 @@ const EMPTY_FORM: FormState = {
   phone: '',
   serviceTarget: SERVICE_TARGETS[0].code,
   services: [],
-  designer: DESIGNERS[0].code,
+  /** 空字串＝不指定 */
+  designer: '',
   date: '',
   startTime: ALL_SLOTS[0],
   note: '',
@@ -54,6 +57,9 @@ function Avatar({ url, size }: { url: string; size: string }) {
 
 /** 店家代客建立預約：先挑顧客（只能選已加好友者），再填服務與時間，建立後直接成立為已確認並通知顧客 */
 export function NewBooking() {
+  const catalog = useCatalog();
+  const services = activeItems(catalog.services);
+  const designers = activeItems(catalog.designers);
   const [q, setQ] = useState('');
   const [customers, setCustomers] = useState<Customer[] | null>(null);
   const [picked, setPicked] = useState<Customer | null>(null);
@@ -112,8 +118,8 @@ export function NewBooking() {
     const next = new Set(form.services);
     if (next.has(code)) next.delete(code);
     else next.add(code);
-    // 依設定檔順序存，與顧客表單一致
-    setForm({ ...form, services: SERVICES.filter((s) => next.has(s.code)).map((s) => s.code) });
+    // 依清單順序存，與顧客表單一致
+    setForm({ ...form, services: services.filter((s) => next.has(s.code)).map((s) => s.code) });
   }
 
   const today = todayYmd();
@@ -138,7 +144,7 @@ export function NewBooking() {
           phone: form.phone,
           serviceTarget: form.serviceTarget,
           services: form.services,
-          designer: form.designer,
+          designer: form.designer || null,
           date: form.date,
           startTime: form.startTime,
           note: form.note.trim() || undefined,
@@ -180,7 +186,7 @@ export function NewBooking() {
     return (
       <div className="space-y-4">
         <h1 className="text-xl font-bold">新增預約</h1>
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-gray-700">
           先選顧客。只能為已加入官方帳號的顧客建立；建立後直接成立為「已確認」，並以 LINE 通知顧客。
         </p>
         {error && <Notice kind="error">{error}</Notice>}
@@ -191,11 +197,11 @@ export function NewBooking() {
           onChange={(e) => setQ(e.target.value)}
           autoComplete="off"
         />
-        {customers === null && !error && <p className="text-sm text-gray-500">載入中…</p>}
+        {customers === null && !error && <p className="text-sm text-gray-600">載入中…</p>}
         {customers && (
           <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
             {customers.length === 0 && (
-              <li className="px-3 py-2 text-gray-500">{q.trim() ? '找不到符合的顧客' : '還沒有顧客資料；請顧客先把官方帳號加為好友'}</li>
+              <li className="px-3 py-2 text-gray-600">{q.trim() ? '找不到符合的顧客' : '還沒有顧客資料；請顧客先把官方帳號加為好友'}</li>
             )}
             {customers.map((c) => (
               <li key={c.lineUserId}>
@@ -203,7 +209,7 @@ export function NewBooking() {
                   type="button"
                   disabled={!c.isFollowing}
                   onClick={() => pick(c)}
-                  className="flex w-full items-center gap-3 px-3 py-2 text-left active:bg-gray-50 disabled:opacity-50"
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left active:bg-gray-50 disabled:opacity-60"
                 >
                   <Avatar url={c.pictureUrl} size="h-9 w-9" />
                   <span className="min-w-0 flex-1">
@@ -211,13 +217,13 @@ export function NewBooking() {
                       {c.displayName || '（無名稱）'}
                       {c.lastName && c.lastName !== c.displayName ? `（${c.lastName}）` : ''}
                     </span>
-                    <span className="block truncate text-xs text-gray-500">
+                    <span className="block truncate text-xs text-gray-600">
                       {c.lastPhone ? `${c.lastPhone} · ` : ''}
                       {c.bookingCount} 筆預約 · {relativeTime(c.updatedAt)}
                     </span>
                   </span>
                   {c.isFollowing ? (
-                    <span className="shrink-0 text-xs text-gray-400">選擇 ›</span>
+                    <span className="shrink-0 text-xs text-gray-500">選擇 ›</span>
                   ) : (
                     <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">已封鎖</span>
                   )}
@@ -238,7 +244,7 @@ export function NewBooking() {
           <Avatar url={picked.pictureUrl} size="h-9 w-9" />
           <div className="min-w-0">
             <div className="truncate font-medium">{picked.displayName || '（無名稱）'}</div>
-            <div className="text-xs text-gray-500">
+            <div className="text-xs text-gray-600">
               {shortId(picked.lineUserId)} · 另有 {picked.bookingCount} 筆預約
             </div>
           </div>
@@ -273,7 +279,7 @@ export function NewBooking() {
         <div>
           <span className="text-sm font-medium text-gray-700">服務項目</span>
           <div className="mt-1 flex flex-wrap gap-2">
-            {SERVICES.map((s) => (
+            {services.map((s) => (
               <Chip key={s.code} active={form.services.includes(s.code)} onClick={() => toggleService(s.code)}>
                 {s.label}
               </Chip>
@@ -282,7 +288,8 @@ export function NewBooking() {
         </div>
         <Field label="設計師">
           <select className={inputClass} value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })}>
-            {DESIGNERS.map((d) => (
+            <option value="">{DESIGNER_ANY_LABEL}</option>
+            {designers.map((d) => (
               <option key={d.code} value={d.code}>
                 {d.label}
               </option>
@@ -293,7 +300,7 @@ export function NewBooking() {
           <input type="date" className={inputClass} min={today} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
         </Field>
         {form.date && !dateOk && <p className="text-xs text-red-600">日期不能是過去的日期</p>}
-        <Field label="開始時間">
+        <Field label="預約時間">
           <select className={inputClass} value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })}>
             {ALL_SLOTS.map((t) => (
               <option key={t} value={t}>

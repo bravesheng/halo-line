@@ -153,3 +153,29 @@ model PushSubscription {
   @@index([lineUserId])
   @@map("push_subscriptions")
 }
+
+/// 服務項目：後台擁有者可新增、改名、排序、停用。code 固定不變，預約以 code 記錄，停用後舊預約仍能顯示名稱
+model Service {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  label     String
+  sortOrder Int      @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("services")
+}
+
+/// 設計師：同服務項目
+model Designer {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  label     String
+  sortOrder Int      @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("designers")
+}

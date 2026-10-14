@@ -1,5 +1,6 @@
 import { formatDateListZh, formatDateZh } from '@/lib/booking/dates';
 import { designerLabel, serviceLabels } from '@/lib/booking/format';
+import type { Catalog } from '@/lib/catalog';
 
 /** 送到 service worker 的通知內容 */
 export interface StaffPushPayload {
@@ -25,20 +26,20 @@ interface BookingLike {
 
 const url = (id: number) => `/admin/bookings/${id}`;
 
-export function newBookingPayload(b: BookingLike): StaffPushPayload {
+export function newBookingPayload(b: BookingLike, catalog: Catalog): StaffPushPayload {
   return {
     title: `新預約申請 #${b.id}`,
-    body: `${b.customerName}・${serviceLabels(b.services)}・${formatDateListZh(b.preferredDates, 3)}・${designerLabel(b.designer)}`,
+    body: `${b.customerName}・${serviceLabels(b.services, catalog)}・${formatDateListZh(b.preferredDates, 3)}・${designerLabel(b.designer, catalog)}`,
     url: url(b.id),
     tag: `booking-${b.id}`,
   };
 }
 
-export function customerPickedPayload(b: BookingLike): StaffPushPayload {
+export function customerPickedPayload(b: BookingLike, catalog: Catalog): StaffPushPayload {
   const when = b.confirmedDate ? `${formatDateZh(b.confirmedDate)} ${b.confirmedStartTime ?? ''}` : '';
   return {
     title: `顧客已確認替代時段 #${b.id}`,
-    body: `${b.customerName}：${when} ${designerLabel(b.confirmedDesigner)}`,
+    body: `${b.customerName}：${when} ${designerLabel(b.confirmedDesigner, catalog)}`,
     url: url(b.id),
     tag: `booking-${b.id}`,
   };
@@ -53,11 +54,11 @@ export function customerRejectedPayload(b: BookingLike): StaffPushPayload {
   };
 }
 
-export function customerCancelledPayload(b: BookingLike): StaffPushPayload {
+export function customerCancelledPayload(b: BookingLike, catalog: Catalog): StaffPushPayload {
   const when = b.confirmedDate ? `原定 ${formatDateZh(b.confirmedDate)} ${b.confirmedStartTime ?? ''}` : '尚未確認時間';
   return {
     title: `顧客取消了預約 #${b.id}`,
-    body: `${b.customerName}・${serviceLabels(b.services)}・${when}`,
+    body: `${b.customerName}・${serviceLabels(b.services, catalog)}・${when}`,
     url: url(b.id),
     tag: `booking-${b.id}`,
   };

@@ -22,6 +22,9 @@ const input = {
 };
 
 async function cleanup() {
+  // 後台設定頁或其他測試可能停用了初始的設計師／服務，先還原，測試才不會互相影響
+  await prisma.designer.updateMany({ where: { code: { in: ['gavin', 'yoco'] } }, data: { isActive: true } });
+  await prisma.service.updateMany({ where: { code: { in: ['wash', 'cut', 'color'] } }, data: { isActive: true } });
   await prisma.booking.deleteMany({ where: { lineUserId: USER.userId } });
   await prisma.customer.deleteMany({ where: { lineUserId: USER.userId } });
 }

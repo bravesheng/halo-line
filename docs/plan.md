@@ -24,6 +24,7 @@
 | 2026-10-10 | **Phase 2 完成（待部署驗收）**：店家提出 1～3 組替代時段（M5）、顧客點選即自動確認（postback → 免費 Reply M4）、顧客「都不方便」、顧客兩段式自助取消、「我的預約」查詢、逾期提案通知店家；32 項測試通過 |
 | 2026-10-10 | Phase 1 以 iPhone 鏡像在正式環境真機驗收通過（#1001 從送出到確認）。後台人員改存資料庫：擁有者在「人員」頁把互動過的 LINE 帳號加為店員、設定是否收通知，不必改環境變數 |
 | 2026-10-10 | **Phase 1 完成（待部署驗收）**：LIFF 七步驟表單、`POST /api/liff/bookings`、M2／M3／M4／M6／M9 Flex 卡片、後台 LINE 登入與白名單、待處理／等顧客／近期／全部清單、確認／婉拒／取消；單元與資料庫整合測試 25 項通過 |
+| 2026-10-14 | 店家可在後台代客建立預約（只限已加好友的顧客，直接 `confirmed`，可不指定設計師）。服務項目與設計師改存資料庫，擁有者在後台「設定」頁維護。表單「服務對象」與「聯絡資料」合併為一步（共六步）；希望時段加「上午／下午時段皆可」，13:00 起算下午；後台「開始時間」改稱「預約時間」；提高淡色文字對比 |
 | 2026-10-09 | **Phase 0 完成**：專案骨架、資料模型與 migration、Webhook 簽章驗證與事件處理、入口卡片、每日排程框架、LIFF 身分驗證端點，單元測試與正式 build 通過。LINE 後台設定待店家依 `docs/line-setup.md` 完成 |
 
 ### 0.1 店家資訊（卡片與設定檔使用）
@@ -234,26 +235,19 @@ v=1&a=none&b=1027          # 都不方便
 
 | 步驟 | 欄位 | 類型 | 選項／規則 |
 |---|---|---|---|
-| 1 | 服務內容 | 複選 | 洗髮、剪髮、染髮、護髮、頭皮護理；至少 1 項 |
-| 2 | 設計師 | 單選 | 不指定、Gavin、Yoco |
+| 1 | 服務內容 | 複選 | 後台「設定」頁維護的服務項目（初始：洗髮、剪髮、染髮、護髮、頭皮護理）；至少 1 項 |
+| 2 | 設計師 | 單選 | 不指定 ＋ 後台維護的設計師（初始：Gavin、Yoco） |
 | 3 | 希望日期 | 複選月曆 | 明天起 3 週內（21 天）；週三、週四公休不可選；至少 1 天 |
-| 4 | 希望時段 | 複選 | 10:30、11:00、…、18:30，每半小時一段，共 17 段；提供「全選／清除」；至少 1 段 |
-| 5 | 服務對象 | 單選 | 本人、家人、朋友 |
-| 6 | 顧客姓名 | 文字 | 被服務者姓名；選「本人」時預填 LINE 顯示名稱或上次填的姓名 |
-| 7 | 聯絡電話 | 文字 | 手機 `09` 開頭 10 碼；預填上次填的電話 |
-| 8 | 確認頁 | | 全部資料一覽、個資告知事項、「送出」（防重複點擊） |
+| 4 | 希望時段 | 複選 | 10:30、11:00、…、18:30，每半小時一段，共 17 段；提供「上午時段皆可」（13:00 前）、「下午時段皆可」（13:00 起）、「全選／清除」；至少 1 段 |
+| 5 | 服務對象與聯絡資料 | 單選＋文字 | 服務對象：本人、家人、朋友。顧客姓名：被服務者姓名，選「本人」時預填 LINE 顯示名稱或上次填的姓名。聯絡電話：手機 `09` 開頭 10 碼，預填上次填的電話 |
+| 6 | 確認頁 | | 全部資料一覽、個資告知事項、「送出」（防重複點擊） |
 
-**設定檔**（服務／設計師／時段不做後台 UI，改檔案重新部署即可）：
+**設定**：服務項目與設計師存資料庫（`services`、`designers`），擁有者在後台「設定」頁維護（新增、改名、排序、停用），顧客表單由 `GET /api/liff/options` 取得目前啟用的清單。時段、公休、服務對象等仍在設定檔：
 
 ```ts
 // config/salon.ts
-export const SERVICES = [
-  { code: 'wash', label: '洗髮' }, { code: 'cut', label: '剪髮' },
-  { code: 'color', label: '染髮' }, { code: 'treatment', label: '護髮' },
-  { code: 'scalp', label: '頭皮護理' },
-] as const;
-export const DESIGNERS = [{ code: 'gavin', label: 'Gavin' }, { code: 'yoco', label: 'Yoco' }] as const;
 export const SLOT_START = '10:30', SLOT_END = '18:30', SLOT_STEP_MIN = 30;   // 17 段
+export const AFTERNOON_START = '13:00';          // 「上午／下午時段皆可」的分界
 export const BOOKING_WINDOW_DAYS = 21;
 export const CLOSED_WEEKDAYS = [3, 4];           // 週三、週四公休（0 = 週日）
 export const SERVICE_TARGETS = [{ code: 'self', label: '本人' }, { code: 'family', label: '家人' }, { code: 'friend', label: '朋友' }] as const;
@@ -287,10 +281,11 @@ const ctx = liff.getContext();       // type === 'utou' 才能 sendMessages
 | 頁面 | 功能 |
 |---|---|
 | 待處理 | `submitted`、`customer_rejected`、`expired` 的預約，依送出時間排序，顯示等待時長 |
-| 預約詳情 | 顧客資料（含撥號）、需求、同一顧客的歷史預約；操作：**確認**（日期＋開始時間＋設計師）、**提出替代時段**（1～3 組日期＋時間＋設計師，期限預設 24 小時）、**婉拒**（原因）、**取消**（已確認者） |
+| 預約詳情 | 顧客資料（含撥號）、需求、同一顧客的歷史預約；操作：**確認**（日期＋預約時間＋設計師）、**提出替代時段**（1～3 組日期＋時間＋設計師，期限預設 24 小時）、**婉拒**（原因）、**取消**（已確認者） |
 | 新增預約 | 店家代客建立：從最近互動的顧客挑人（可用 LINE 名稱／姓名／電話搜尋，已封鎖者不可選），填服務、設計師、日期時間後直接成立為 `confirmed` 並 Push M4；不受「明天起三週內」與「同時 2 筆」限制 |
 | 近期預約 | `confirmed` 依日期排序，可切換設計師；用來核對排班與提醒狀態 |
 | 系統 | 本月訊息額度使用量（LINE quota API）、最近一次提醒排程結果 |
+| 設定 | 服務項目與設計師清單：新增、改名、上下移、停用／啟用（只有擁有者，店員唯讀）。不提供刪除：停用的項目不再出現在表單與下拉，舊預約仍顯示原名稱 |
 
 「確認」時的日期預設帶入顧客希望日期、時間下拉為 17 個半小時段（可改任意時間）、設計師預設帶入顧客指定者，「不指定」時由店長選。
 
@@ -370,6 +365,9 @@ export async function POST(req: Request) {
 | GET | `/api/admin/bookings/:id` | 詳情＋事件紀錄 |
 | POST | `/api/admin/bookings` | 店家代客建立預約：`{ lineUserId, customerName, phone, serviceTarget?, services, designer, date, startTime, note? }`，直接 `confirmed` → M4；`Idempotency-Key` 重送回同一筆 |
 | GET | `/api/admin/customers?q=` | 挑選顧客：最近互動的 50 位，可用 LINE 名稱／姓名／電話搜尋 |
+| GET | `/api/admin/catalog` | 服務項目與設計師清單（含停用），後台顯示名稱與設定頁共用 |
+| POST | `/api/admin/catalog/:kind` | 新增（`kind`＝`services`｜`designers`；只有擁有者）`{ label }` |
+| PATCH | `/api/admin/catalog/:kind/:id` | `{ label? , isActive?, move?: 'up'\|'down' }` 改名／停用／排序（只有擁有者）；至少保留一個可選項目 |
 | POST | `/api/admin/bookings/:id/confirm` | `{ date, start_time, designer }` → M4 |
 | POST | `/api/admin/bookings/:id/propose` | `{ options: [{date,start_time,designer}], expires_in_hours }` → M5 |
 | POST | `/api/admin/bookings/:id/decline` | `{ reason }` → M6 |

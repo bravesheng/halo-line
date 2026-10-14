@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_SLOTS, formatSlotRanges, formatSlotStarts, generateSlots, mergeSlotRanges, normalizeSlots } from './slots';
+import { ALL_SLOTS, formatSlotRanges, formatSlotStarts, generateSlots, mergeSlotRanges, normalizeSlots, slotPeriod, slotsOfPeriod } from './slots';
 
 describe('slots', () => {
   it('10:30 到 18:30 每半小時共 17 段', () => {
@@ -21,5 +21,22 @@ describe('slots', () => {
     expect(formatSlotRanges(['18:30', '18:00', '10:30'])).toBe('10:30–11:00、18:00–19:00');
     expect(formatSlotRanges([])).toBe('');
     expect(formatSlotStarts(['11:00', '10:30', '10:30', '15:00'])).toBe('10:30、11:00、15:00');
+  });
+});
+
+describe('上午／下午時段（13:00 起算下午）', () => {
+  it('slotPeriod 以 13:00 為界', () => {
+    expect(slotPeriod('10:30')).toBe('morning');
+    expect(slotPeriod('12:30')).toBe('morning');
+    expect(slotPeriod('13:00')).toBe('afternoon');
+    expect(slotPeriod('18:30')).toBe('afternoon');
+  });
+  it('slotsOfPeriod 拆出兩組，合起來是全部 17 段', () => {
+    const morning = slotsOfPeriod('morning');
+    const afternoon = slotsOfPeriod('afternoon');
+    expect(morning).toEqual(['10:30', '11:00', '11:30', '12:00', '12:30']);
+    expect(afternoon[0]).toBe('13:00');
+    expect(afternoon[afternoon.length - 1]).toBe('18:30');
+    expect(morning.length + afternoon.length).toBe(17);
   });
 });

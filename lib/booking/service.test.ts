@@ -23,6 +23,9 @@ const input = {
 };
 
 async function cleanup() {
+  // 後台設定頁或其他測試可能停用了初始的設計師／服務，先還原，測試才不會互相影響
+  await prisma.designer.updateMany({ where: { code: { in: ['gavin', 'yoco'] } }, data: { isActive: true } });
+  await prisma.service.updateMany({ where: { code: { in: ['wash', 'cut', 'color'] } }, data: { isActive: true } });
   await prisma.booking.deleteMany({ where: { lineUserId: USER.userId } });
   await prisma.customer.deleteMany({ where: { lineUserId: USER.userId } });
 }
@@ -55,6 +58,11 @@ describe('booking service (整合測試，使用本機資料庫)', () => {
     await expect(service.createBooking(USER, { ...input, preferredDates: ['2020-01-01'] }, 'key-bbbbbbbb')).rejects.toThrow(
       /不在可預約範圍/,
     );
+  });
+
+  it('服務項目或設計師不在清單內時拒絕', async () => {
+    await expect(service.createBooking(USER, { ...input, services: ['perm'] }, 'key-eeeeeeee')).rejects.toThrow(/服務項目不在清單內/);
+    await expect(service.createBooking(USER, { ...input, designer: 'nobody' }, 'key-ffffffff')).rejects.toThrow(/設計師不在清單內/);
   });
 
   it('未結案預約達上限時拒絕', async () => {

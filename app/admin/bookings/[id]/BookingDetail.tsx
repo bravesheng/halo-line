@@ -1,11 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useCatalog } from '@/components/admin/AdminShell';
 import { STATUS_LABEL, confirmedText, requestRows, type BookingLike } from '@/components/admin/format';
 import { Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
-import { DESIGNERS } from '@/config/salon';
 import { formatDateZh } from '@/lib/booking/dates';
+import { designerLabel } from '@/lib/booking/format';
 import { ALL_SLOTS } from '@/lib/booking/slots';
+import { activeItems, type CatalogItem } from '@/lib/catalog';
 
 interface Proposal {
   id: number;
@@ -39,7 +41,25 @@ const ACTION_LABEL: Record<string, string> = {
 
 type OptionRow = { date: string; startTime: string; designer: string };
 
+/** 下拉選單：可選的設計師，加上目前值若已停用仍能顯示 */
+function DesignerOptions({ designers, current, all }: { designers: CatalogItem[]; current: string; all: CatalogItem[] }) {
+  const stale = current && !designers.some((d) => d.code === current) ? all.find((d) => d.code === current) : null;
+  return (
+    <>
+      {stale && <option value={stale.code}>{stale.label}（已停用，請改選）</option>}
+      {designers.map((d) => (
+        <option key={d.code} value={d.code}>
+          {d.label}
+        </option>
+      ))}
+    </>
+  );
+}
+
 export function BookingDetail({ id }: { id: number }) {
+  const catalog = useCatalog();
+  const designers = activeItems(catalog.designers);
+  const firstDesigner = designers[0]?.code ?? '';
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'view' | 'confirm' | 'propose' | 'decline' | 'cancel'>('view');
@@ -61,10 +81,10 @@ export function BookingDetail({ id }: { id: number }) {
       ...f,
       date: f.date || d.preferredDates[0] || '',
       startTime: f.startTime || d.preferredSlots[0] || ALL_SLOTS[0],
-      designer: f.designer || d.designer || DESIGNERS[0].code,
+      designer: f.designer || d.designer || firstDesigner,
     }));
-    setOptions((o) => (o.length ? o : [{ date: d.preferredDates[0] || '', startTime: d.preferredSlots[0] || ALL_SLOTS[0], designer: d.designer || DESIGNERS[0].code }]));
-  }, [id]);
+    setOptions((o) => (o.length ? o : [{ date: d.preferredDates[0] || '', startTime: d.preferredSlots[0] || ALL_SLOTS[0], designer: d.designer || firstDesigner }]));
+  }, [id, firstDesigner]);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,7 +121,7 @@ export function BookingDetail({ id }: { id: number }) {
   }
 
   if (error && !data) return <Notice kind="error">{error}</Notice>;
-  if (!data) return <p className="text-sm text-gray-500">載入中…</p>;
+  if (!data) return <p className="text-sm text-gray-600">載入中…</p>;
 
   const st = STATUS_LABEL[data.status] ?? { label: data.status, cls: 'bg-gray-100' };
   const canAct = ['submitted', 'proposed', 'customer_rejected', 'expired'].includes(data.status);
@@ -120,7 +140,7 @@ export function BookingDetail({ id }: { id: number }) {
 
       {data.status === 'confirmed' && (
         <Notice kind="success">
-          已確認：{confirmedText(data)}
+          已確認：{confirmedText(data, catalog)}
           {data.storeNote ? `｜備註：${data.storeNote}` : ''}
         </Notice>
       )}
@@ -129,9 +149,9 @@ export function BookingDetail({ id }: { id: number }) {
       )}
 
       <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
-        {requestRows(data).map(([k, v]) => (
+        {requestRows(data, catalog).map(([k, v]) => (
           <div key={k} className="flex gap-3 px-3 py-2">
-            <dt className="w-20 shrink-0 text-gray-500">{k}</dt>
+            <dt className="w-20 shrink-0 text-gray-600">{k}</dt>
             <dd className="flex-1 break-all">
               {k === '聯絡電話' ? (
                 <a className="text-blue-700 underline" href={`tel:${v.replace(/[^0-9+]/g, '')}`}>
@@ -144,7 +164,7 @@ export function BookingDetail({ id }: { id: number }) {
           </div>
         ))}
         <div className="flex gap-3 px-3 py-2">
-          <dt className="w-20 shrink-0 text-gray-500">歷史</dt>
+          <dt className="w-20 shrink-0 text-gray-600">歷史</dt>
           <dd>此顧客另有 {data.customerHistoryCount} 筆預約</dd>
         </div>
       </dl>
@@ -156,7 +176,7 @@ export function BookingDetail({ id }: { id: number }) {
           <ul className="mt-1 list-disc pl-5">
             {data.proposals.filter((p) => p.status !== 'void').map((p) => (
               <li key={p.id}>
-                {formatDateZh(p.date)} {p.startTime} {DESIGNERS.find((d) => d.code === p.designer)?.label ?? p.designer}
+                {formatDateZh(p.date)} {p.startTime} {designerLabel(p.designer, catalog)}
                 {p.status === 'chosen' ? '（顧客已選）' : ''}
               </li>
             ))}
@@ -176,7 +196,7 @@ export function BookingDetail({ id }: { id: number }) {
       {mode === 'propose' && (
         <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
           <h2 className="font-semibold">提出替代時段（最多三組）</h2>
-          <p className="text-xs text-gray-500">顧客會收到一張卡片，點選其中一組即自動確認；這些時段請先在店內保留。</p>
+          <p className="text-xs text-gray-600">顧客會收到一張卡片，點選其中一組即自動確認；這些時段請先在店內保留。</p>
           {options.map((o, i) => (
             <div key={i} className="space-y-2 rounded-lg border border-gray-200 bg-white p-2">
               <div className="flex items-center justify-between text-sm font-medium">
@@ -196,7 +216,7 @@ export function BookingDetail({ id }: { id: number }) {
                 />
               </Field>
               <div className="grid grid-cols-2 gap-2">
-                <Field label="開始時間">
+                <Field label="預約時間">
                   <select className={inputClass} value={o.startTime} onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, startTime: e.target.value } : x)))}>
                     {ALL_SLOTS.map((t) => (
                       <option key={t} value={t}>
@@ -207,11 +227,7 @@ export function BookingDetail({ id }: { id: number }) {
                 </Field>
                 <Field label="設計師">
                   <select className={inputClass} value={o.designer} onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, designer: e.target.value } : x)))}>
-                    {DESIGNERS.map((d) => (
-                      <option key={d.code} value={d.code}>
-                        {d.label}
-                      </option>
-                    ))}
+                    <DesignerOptions designers={designers} current={o.designer} all={catalog.designers} />
                   </select>
                 </Field>
               </div>
@@ -258,7 +274,7 @@ export function BookingDetail({ id }: { id: number }) {
           <Field label="其他日期（選填，覆蓋上面）">
             <input type="date" className={inputClass} onChange={(e) => e.target.value && setForm({ ...form, date: e.target.value })} />
           </Field>
-          <Field label="開始時間">
+          <Field label="預約時間">
             <select className={inputClass} value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })}>
               {ALL_SLOTS.map((t) => (
                 <option key={t} value={t}>
@@ -270,11 +286,7 @@ export function BookingDetail({ id }: { id: number }) {
           </Field>
           <Field label="設計師">
             <select className={inputClass} value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })}>
-              {DESIGNERS.map((d) => (
-                <option key={d.code} value={d.code}>
-                  {d.label}
-                </option>
-              ))}
+              <DesignerOptions designers={designers} current={form.designer} all={catalog.designers} />
             </select>
           </Field>
           <Field label="店內備註（顧客看不到）">
@@ -316,7 +328,7 @@ export function BookingDetail({ id }: { id: number }) {
 
       <section>
         <h2 className="mb-2 text-sm font-semibold text-gray-700">紀錄</h2>
-        <ul className="space-y-1 text-xs text-gray-600">
+        <ul className="space-y-1 text-xs text-gray-700">
           {data.events.map((e) => (
             <li key={e.id}>
               {new Date(e.createdAt).toLocaleString('zh-TW', { hour12: false })}｜{ACTION_LABEL[e.action] ?? e.action}

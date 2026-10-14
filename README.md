@@ -42,7 +42,7 @@ app/
   api/line/webhook/   LINE Webhook
   api/liff/           顧客 API
   api/jobs/daily/     每日排程（Vercel Cron，18:00 台北）
-config/salon.ts       店家資訊、服務、設計師、時段、公休
+config/salon.ts       店家資訊、服務對象、時段、公休（服務項目與設計師存資料庫，由後台「設定」頁維護）
 lib/line/             Messaging API client、訊息發送與紀錄、Flex 卡片、ID Token 驗證、Webhook 事件處理
 lib/booking/          日期、時段、關鍵字、postback、摘要格式
 lib/jobs/             排程工作
@@ -87,8 +87,10 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> NEXT_PUBLIC_LIFF_ID_BOOK=<正式 LIFF I
 
 - [x] Phase 0：平台設定清單、專案骨架、資料模型、Webhook 簽章驗證、入口卡片、每日排程框架
 - [x] 後台人員管理：擁有者（`ADMIN_LINE_USER_IDS`）可在「人員」頁加入店員與設定通知
-- [x] Phase 1：LIFF 七步驟預約表單、摘要 Flex、店長通知卡片、後台（LINE 登入、待處理／近期清單、確認／婉拒／取消）、結果通知、提醒卡片
+- [x] Phase 1：LIFF 多步驟預約表單、摘要 Flex、店長通知卡片、後台（LINE 登入、待處理／近期清單、確認／婉拒／取消）、結果通知、提醒卡片
 - [x] Phase 2：替代時段與自動確認、顧客自助取消、我的預約、逾期通知
 - [x] 店家通知改為 Web Push（PWA）：後台可加入主畫面、每台裝置訂閱、測試通知
 - [x] Rich Menu：線上預約／我的預約／店家資訊三格，以程式部署
-- [x] 後台代客建立預約：從最近互動的顧客中挑人（可搜尋名稱／電話），直接建立為已確認並以 LINE 通知；只限已加好友的顧客
+- [x] 後台代客建立預約：從最近互動的顧客中挑人（可搜尋名稱／電話），直接建立為已確認並以 LINE 通知；只限已加好友的顧客，可不指定設計師
+- [x] 服務項目與設計師改存資料庫：擁有者可在後台「設定」頁新增、改名、排序、停用；停用的項目不再出現在表單，舊預約仍顯示原名稱
+- [x] 預約表單調整：服務對象與聯絡資料合併為一步（共六步）；希望時段加「上午時段皆可」「下午時段皆可」（13:00 起算下午）；提高淡色文字對比

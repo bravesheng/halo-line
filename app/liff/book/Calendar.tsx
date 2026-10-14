@@ -14,7 +14,7 @@ export function Calendar({
   selected: string[];
   onToggle: (ymd: string) => void;
 }) {
-  if (dates.length === 0) return <p className="text-sm text-gray-500">目前沒有可預約的日期</p>;
+  if (dates.length === 0) return <p className="text-sm text-gray-600">目前沒有可預約的日期</p>;
   const available = new Set(dates);
   const selectedSet = new Set(selected);
   const first = dates[0];
@@ -29,7 +29,7 @@ export function Calendar({
   let lastMonth = '';
   return (
     <div className="select-none">
-      <div className="grid grid-cols-7 text-center text-xs text-gray-500">
+      <div className="grid grid-cols-7 text-center text-xs text-gray-600">
         {WEEK.map((w) => (
           <div key={w} className="py-1">
             {w}
@@ -43,7 +43,7 @@ export function Calendar({
         return (
           <div key={week[0]}>
             {showMonth && (
-              <div className="mt-2 text-xs font-medium text-gray-600">
+              <div className="mt-2 text-xs font-medium text-gray-700">
                 {Number(month.slice(0, 4))} 年 {Number(month.slice(5, 7))} 月
               </div>
             )}
@@ -60,7 +60,7 @@ export function Calendar({
                     aria-pressed={on}
                     className={[
                       'aspect-square rounded-lg text-sm',
-                      !ok ? 'text-gray-300' : on ? 'bg-rose-700 font-semibold text-white' : 'bg-gray-100 text-gray-800',
+                      !ok ? 'text-gray-400' : on ? 'bg-rose-700 font-semibold text-white' : 'bg-gray-100 text-gray-800',
                     ].join(' ')}
                   >
                     {Number(d.slice(8, 10))}

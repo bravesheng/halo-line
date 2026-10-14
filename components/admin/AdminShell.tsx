@@ -1,11 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { EMPTY_CATALOG, type Catalog } from '@/lib/catalog';
 
 interface AdminUser {
   userId: string;
   name: string;
+  /** 環境變數 ADMIN_LINE_USER_IDS 內的帳號；可管理人員與設定 */
+  isOwner?: boolean;
 }
 type AuthState =
   | { status: 'loading'; detail: string }
@@ -15,9 +18,59 @@ type AuthState =
 const AdminContext = createContext<AdminUser | null>(null);
 export const useAdminUser = () => useContext(AdminContext);
 
+interface CatalogState {
+  catalog: Catalog;
+  reload: () => Promise<void>;
+}
+const CatalogContext = createContext<CatalogState>({ catalog: EMPTY_CATALOG, reload: async () => undefined });
+/** 服務項目與設計師清單（含停用），供顯示名稱與下拉選項 */
+export const useCatalog = () => useContext(CatalogContext).catalog;
+/** 設定頁修改後呼叫，讓其他頁面拿到最新名稱 */
+export const useReloadCatalog = () => useContext(CatalogContext).reload;
+
+async function fetchCatalog(): Promise<Catalog> {
+  const r = await fetch('/api/admin/catalog');
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `讀取失敗 (${r.status})`);
+  return (await r.json()) as Catalog;
+}
+
 /** 後台外框：先用 session cookie，沒有就走後台 LIFF（LINE Login）換 session */
 export function AdminShell({ liffId, children }: { liffId: string; children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>({ status: 'loading', detail: '檢查登入狀態…' });
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [catalogError, setCatalogError] = useState('');
+
+  const reloadCatalog = useCallback(async () => {
+    try {
+      setCatalog(await fetchCatalog());
+      setCatalogError('');
+    } catch (e) {
+      setCatalogError(e instanceof Error ? e.message : String(e));
+      setCatalog((c) => c ?? EMPTY_CATALOG);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (auth.status !== 'ready') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const c = await fetchCatalog();
+        if (!cancelled) {
+          setCatalog(c);
+          setCatalogError('');
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setCatalogError(e instanceof Error ? e.message : String(e));
+          setCatalog((prev) => prev ?? EMPTY_CATALOG);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.status]);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +119,7 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
     };
   }, [liffId]);
 
-  if (auth.status === 'loading') return <main className="p-6 text-center text-gray-500">{auth.detail}</main>;
+  if (auth.status === 'loading') return <main className="p-6 text-center text-gray-600">{auth.detail}</main>;
   if (auth.status === 'denied') {
     return (
       <main className="mx-auto max-w-md p-6">
@@ -78,23 +131,35 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
 
   return (
     <AdminContext.Provider value={auth.user}>
+      <CatalogContext.Provider value={{ catalog: catalog ?? EMPTY_CATALOG, reload: reloadCatalog }}>
       <div className="mx-auto min-h-screen max-w-2xl">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3">
           <Link href="/admin" className="font-bold">
             哈囉沙龍 後台
           </Link>
-          <nav className="flex items-center gap-3 text-xs text-gray-500">
+          <nav className="flex items-center gap-3 text-xs text-gray-600">
             <Link href="/admin/notify" className="underline">
               通知
             </Link>
             <Link href="/admin/staff" className="underline">
               人員
             </Link>
+            <Link href="/admin/settings" className="underline">
+              設定
+            </Link>
             <span>{auth.user.name}</span>
           </nav>
         </header>
-        <div className="p-4">{children}</div>
+        <div className="p-4">
+          {catalogError && (
+            <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              服務項目與設計師清單讀取失敗：{catalogError}
+            </p>
+          )}
+          {catalog === null && !catalogError ? <p className="text-sm text-gray-700">載入中…</p> : children}
+        </div>
       </div>
+      </CatalogContext.Provider>
     </AdminContext.Provider>
   );
 }

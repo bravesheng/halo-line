@@ -6,7 +6,7 @@ import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from 
 import { DESIGNER_ANY_LABEL } from '@/config/salon';
 import { formatDateListZh } from '@/lib/booking/dates';
 import { normalizePhone } from '@/lib/booking/schema';
-import { formatSlotStarts } from '@/lib/booking/slots';
+import { formatSlotStarts, slotsOfPeriod } from '@/lib/booking/slots';
 
 export interface FormOptions {
   store: { name: string; phones: string[]; hoursText: string };
@@ -29,7 +29,7 @@ export interface FormValues {
   phone: string;
 }
 
-const STEPS = ['服務內容', '設計師', '希望日期', '希望時段', '服務對象', '聯絡資料', '確認'] as const;
+const STEPS = ['服務內容', '設計師', '希望日期', '希望時段', '服務對象與聯絡資料', '確認'] as const;
 
 function toggle(list: string[], v: string): string[] {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
@@ -66,7 +66,7 @@ export function BookingForm({
         return values.preferredDates.length ? '' : '請至少選擇一個日期';
       case 3:
         return values.preferredSlots.length ? '' : '請至少選擇一個時段';
-      case 5:
+      case 4:
         if (!values.customerName.trim()) return '請填寫姓名';
         if (!/^09\d{8}$/.test(normalizePhone(values.phone))) return '手機號碼需為 09 開頭共 10 碼';
         return '';
@@ -80,6 +80,17 @@ export function BookingForm({
 
   const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
   const back = () => setStep((s) => Math.max(s - 1, 0));
+
+  // 「上午時段皆可」「下午時段皆可」：整組都已選時再按一次會取消整組
+  const morning = slotsOfPeriod('morning', options.slots);
+  const afternoon = slotsOfPeriod('afternoon', options.slots);
+  const hasAll = (group: string[]) => group.length > 0 && group.every((t) => values.preferredSlots.includes(t));
+  const togglePeriod = (group: string[]) =>
+    setValues((v) => {
+      const all = group.every((t) => v.preferredSlots.includes(t));
+      const picked = new Set(all ? v.preferredSlots.filter((t) => !group.includes(t)) : [...v.preferredSlots, ...group]);
+      return { ...v, preferredSlots: options.slots.filter((t) => picked.has(t)) };
+    });
 
   return (
     <div className="pb-28">
@@ -107,7 +118,7 @@ export function BookingForm({
               {s.label}
             </Chip>
           ))}
-          <p className="mt-2 w-full text-xs text-gray-500">可複選</p>
+          <p className="mt-2 w-full text-xs text-gray-600">可複選</p>
         </div>
       )}
 
@@ -130,7 +141,7 @@ export function BookingForm({
 
       {step === 2 && (
         <div className="mt-4">
-          <p className="mb-2 text-xs text-gray-500">可複選；明天起三週內，週三、週四公休</p>
+          <p className="mb-2 text-xs text-gray-600">可複選；明天起三週內，週三、週四公休</p>
           <Calendar
             dates={options.dates}
             selected={values.preferredDates}
@@ -144,7 +155,13 @@ export function BookingForm({
 
       {step === 3 && (
         <div className="mt-4">
-          <div className="mb-3 flex gap-2">
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Chip active={hasAll(morning)} onClick={() => togglePeriod(morning)}>
+              上午時段皆可
+            </Chip>
+            <Chip active={hasAll(afternoon)} onClick={() => togglePeriod(afternoon)}>
+              下午時段皆可
+            </Chip>
             <Chip active={false} onClick={() => setValues((v) => ({ ...v, preferredSlots: [...options.slots] }))}>
               全選
             </Chip>
@@ -163,7 +180,9 @@ export function BookingForm({
               </Chip>
             ))}
           </div>
-          <p className="mt-2 text-xs text-gray-500">請勾選您可以「準時到店」的時間，可複選；店家會從中確認一個時間，請依確認的時間準時抵達</p>
+          <p className="mt-2 text-xs text-gray-600">
+            {`請勾選您可以「準時到店」的時間，可複選；店家會從中確認一個時間，請依確認的時間準時抵達。上午＝${morning[0]}–${morning[morning.length - 1]}，下午＝${afternoon[0]} 起。`}
+          </p>
           {values.preferredSlots.length > 0 && (
             <p className="mt-2 text-sm text-gray-700">已選到店時間：{formatSlotStarts(values.preferredSlots)}</p>
           )}
@@ -171,21 +190,21 @@ export function BookingForm({
       )}
 
       {step === 4 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {options.serviceTargets.map((t) => (
-            <Chip
-              key={t.code}
-              active={values.serviceTarget === t.code}
-              onClick={() => setValues((v) => ({ ...v, serviceTarget: t.code }))}
-            >
-              {t.label}
-            </Chip>
-          ))}
-        </div>
-      )}
-
-      {step === 5 && (
         <div className="mt-4 space-y-4">
+          <div>
+            <p className="mb-2 text-sm font-medium text-gray-700">服務對象</p>
+            <div className="flex flex-wrap gap-2">
+              {options.serviceTargets.map((t) => (
+                <Chip
+                  key={t.code}
+                  active={values.serviceTarget === t.code}
+                  onClick={() => setValues((v) => ({ ...v, serviceTarget: t.code }))}
+                >
+                  {t.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
           <Field label="顧客姓名" hint="被服務者的姓名">
             <input
               className={inputClass}
@@ -208,7 +227,7 @@ export function BookingForm({
         </div>
       )}
 
-      {step === 6 && (
+      {step === 5 && (
         <div className="mt-4 space-y-3 text-sm">
           <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200">
             {[
@@ -221,12 +240,12 @@ export function BookingForm({
               ['聯絡電話', values.phone],
             ].map(([k, v]) => (
               <div key={k} className="flex gap-3 px-3 py-2">
-                <dt className="w-20 shrink-0 text-gray-500">{k}</dt>
+                <dt className="w-20 shrink-0 text-gray-600">{k}</dt>
                 <dd className="flex-1">{v}</dd>
               </div>
             ))}
           </dl>
-          <label className="flex items-start gap-2 text-xs text-gray-600">
+          <label className="flex items-start gap-2 text-xs text-gray-700">
             <input type="checkbox" className="mt-0.5" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span>
               我同意 {options.store.name} 為了預約聯繫蒐集上述姓名與電話，資料保存至最後一次預約後一年。

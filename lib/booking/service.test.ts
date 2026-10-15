@@ -56,6 +56,21 @@ describe('booking service (整合測試，使用本機資料庫)', () => {
     expect(customer?.lastPhone).toBe('0912345678');
   });
 
+  it('幫家人／朋友預約時不覆蓋「上次填的姓名電話」', async () => {
+    await service.createBooking(USER, input, 'key-aaaaaaaa'); // 本人：王小明 / 0912345678
+    const fam = await service.createBooking(
+      USER,
+      { ...input, serviceTarget: 'family', customerName: '王媽媽', phone: '0988777666' },
+      'key-family01',
+    );
+    expect(fam.booking.customerName).toBe('王媽媽');
+    const customer = await prisma.customer.findUnique({ where: { lineUserId: USER.userId } });
+    expect(customer?.lastName).toBe('王小明');
+    expect(customer?.lastPhone).toBe('0912345678');
+    // 不影響後面「未結案上限」的測試
+    await prisma.booking.delete({ where: { id: fam.booking.id } });
+  });
+
   it('不在可預約範圍的日期被拒絕', async () => {
     await expect(service.createBooking(USER, { ...input, preferredDates: ['2020-01-01'] }, 'key-bbbbbbbb')).rejects.toThrow(
       /不在可預約範圍/,

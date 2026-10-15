@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Calendar } from './Calendar';
 import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
 import { DESIGNER_ANY_LABEL } from '@/config/salon';
@@ -31,7 +31,12 @@ export interface FormValues {
   customerNote: string;
 }
 
-const STEPS = ['服務內容', '設計師', '希望日期', '希望時段', '服務對象與聯絡資料', '確認'] as const;
+const STEPS = ['服務內容', '設計師', '希望日期與時段', '服務對象與聯絡資料', '確認'] as const;
+
+type Contact = { customerName: string; phone: string };
+/** 「本人」與「家人／朋友」的姓名電話分開記：切換服務對象時各自帶回 */
+type ContactGroup = 'self' | 'other';
+const groupOf = (target: string): ContactGroup => (target === 'self' ? 'self' : 'other');
 
 function toggle(list: string[], v: string): string[] {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
@@ -49,27 +54,43 @@ export function BookingForm({
   onSubmit: (values: FormValues) => void;
 }) {
   const [step, setStep] = useState(0);
+  // 「本人」預填上次填的姓名電話（或 LINE 名稱）；「家人／朋友」留空由顧客填
+  const selfContact: Contact = {
+    customerName: options.profile.lastName || options.profile.displayName || '',
+    phone: options.profile.lastPhone || '',
+  };
   const [values, setValues] = useState<FormValues>({
     services: [],
     designer: null,
     preferredDates: [],
     preferredSlots: [],
     serviceTarget: 'self',
-    customerName: options.profile.lastName || options.profile.displayName || '',
-    phone: options.profile.lastPhone || '',
+    ...selfContact,
     customerNote: '',
   });
   const [agreed, setAgreed] = useState(false);
+  const contactMemo = useRef<Record<ContactGroup, Contact>>({ self: selfContact, other: { customerName: '', phone: '' } });
+
+  /** 切換服務對象：本人 ↔ 家人／朋友 之間切換時，各自記住並帶回已輸入的姓名電話 */
+  function pickTarget(code: string) {
+    setValues((v) => {
+      const from = groupOf(v.serviceTarget);
+      const to = groupOf(code);
+      if (from === to) return { ...v, serviceTarget: code };
+      contactMemo.current[from] = { customerName: v.customerName, phone: v.phone };
+      return { ...v, serviceTarget: code, ...contactMemo.current[to] };
+    });
+  }
 
   const stepError = useMemo(() => {
     switch (step) {
       case 0:
         return values.services.length ? '' : '請至少選擇一項服務';
       case 2:
-        return values.preferredDates.length ? '' : '請選擇日期';
+        if (!values.preferredDates.length) return '請選擇日期';
+        if (!values.preferredSlots.length) return '請至少選擇一個時段';
+        return '';
       case 3:
-        return values.preferredSlots.length ? '' : '請至少選擇一個時段';
-      case 4:
         if (!values.customerName.trim()) return '請填寫姓名';
         if (!/^09\d{8}$/.test(normalizePhone(values.phone))) return '手機號碼需為 09 開頭共 10 碼';
         return '';
@@ -143,21 +164,21 @@ export function BookingForm({
       )}
 
       {step === 2 && (
-        <div className="mt-4">
-          <p className="mb-2 text-xs text-gray-700">請選一天；明天起三週內，週三、週四公休</p>
-          <Calendar
-            dates={options.dates}
-            selected={values.preferredDates}
-            onToggle={(d) => setValues((v) => ({ ...v, preferredDates: v.preferredDates.includes(d) ? [] : [d] }))}
-          />
-          {values.preferredDates.length > 0 && (
-            <p className="mt-2 text-sm text-gray-700">已選：{formatDateListZh(values.preferredDates)}</p>
-          )}
-        </div>
-      )}
-
-      {step === 3 && (
-        <div className="mt-4">
+        <div className="mt-4 space-y-6">
+          <div>
+            <p className="mb-1 text-sm font-medium text-gray-700">希望日期</p>
+            <p className="mb-2 text-xs text-gray-700">請選一天；明天起三週內，週三、週四公休</p>
+            <Calendar
+              dates={options.dates}
+              selected={values.preferredDates}
+              onToggle={(d) => setValues((v) => ({ ...v, preferredDates: v.preferredDates.includes(d) ? [] : [d] }))}
+            />
+            {values.preferredDates.length > 0 && (
+              <p className="mt-2 text-sm text-gray-700">已選：{formatDateListZh(values.preferredDates)}</p>
+            )}
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-medium text-gray-700">希望時段</p>
           <div className="mb-3 flex flex-wrap gap-2">
             <Chip active={hasAll(morning)} onClick={() => togglePeriod(morning)}>
               上午時段皆可
@@ -189,26 +210,23 @@ export function BookingForm({
           {values.preferredSlots.length > 0 && (
             <p className="mt-2 text-sm text-gray-700">已選到店時間：{formatSlotStarts(values.preferredSlots)}</p>
           )}
+          </div>
         </div>
       )}
 
-      {step === 4 && (
+      {step === 3 && (
         <div className="mt-4 space-y-4">
           <div>
             <p className="mb-2 text-sm font-medium text-gray-700">服務對象</p>
             <div className="flex flex-wrap gap-2">
               {options.serviceTargets.map((t) => (
-                <Chip
-                  key={t.code}
-                  active={values.serviceTarget === t.code}
-                  onClick={() => setValues((v) => ({ ...v, serviceTarget: t.code }))}
-                >
+                <Chip key={t.code} active={values.serviceTarget === t.code} onClick={() => pickTarget(t.code)}>
                   {t.label}
                 </Chip>
               ))}
             </div>
           </div>
-          <Field label="顧客姓名" hint="被服務者的姓名">
+          <Field label="顧客姓名" hint={values.serviceTarget === 'self' ? '被服務者的姓名' : '請填寫家人／朋友（被服務者）的姓名'}>
             <input
               className={inputClass}
               value={values.customerName}
@@ -217,7 +235,7 @@ export function BookingForm({
               onChange={(e) => setValues((v) => ({ ...v, customerName: e.target.value }))}
             />
           </Field>
-          <Field label="聯絡電話" hint="手機號碼，店家確認時可能會聯繫您">
+          <Field label="聯絡電話" hint="可聯繫到的手機號碼，店家確認時可能會聯繫">
             <input
               className={inputClass}
               value={values.phone}
@@ -240,7 +258,7 @@ export function BookingForm({
         </div>
       )}
 
-      {step === 5 && (
+      {step === 4 && (
         <div className="mt-4 space-y-3 text-sm">
           <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200">
             {[

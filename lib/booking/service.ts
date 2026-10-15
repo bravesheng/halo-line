@@ -46,20 +46,20 @@ export async function createBooking(
   assertActiveServices(input.services, catalog);
   assertActiveDesigner(input.designer, catalog);
 
+  // 只有「本人」的姓名電話才記成下次預填的資料；幫家人／朋友預約時不覆蓋
+  const ownContact = input.serviceTarget === 'self' ? { lastName: input.customerName, lastPhone: input.phone } : {};
   const customer = await prisma.customer.upsert({
     where: { lineUserId: user.userId },
     create: {
       lineUserId: user.userId,
       displayName: user.name,
       pictureUrl: user.picture,
-      lastName: input.customerName,
-      lastPhone: input.phone,
+      ...ownContact,
     },
     update: {
       displayName: user.name,
       pictureUrl: user.picture,
-      lastName: input.customerName,
-      lastPhone: input.phone,
+      ...ownContact,
       isFollowing: true,
     },
   });
@@ -469,10 +469,12 @@ export async function createBookingByStore(
     if (existing) return { booking: existing, created: false, notified: await wasConfirmNotified(existing.id) };
   }
 
-  await prisma.customer.update({
-    where: { id: customer.id },
-    data: { lastName: input.customerName, lastPhone: input.phone },
-  });
+  if (input.serviceTarget === 'self') {
+    await prisma.customer.update({
+      where: { id: customer.id },
+      data: { lastName: input.customerName, lastPhone: input.phone },
+    });
+  }
 
   let booking: Booking;
   try {

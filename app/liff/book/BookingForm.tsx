@@ -103,7 +103,7 @@ export function BookingForm({
           />
         ))}
       </ol>
-      <h2 className="text-lg font-bold">
+      <h2 className="text-lg font-bold text-gray-900">
         {step + 1}/{STEPS.length} {STEPS[step]}
       </h2>
 

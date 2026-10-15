@@ -12,6 +12,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: '#C2185B',
+  // 全站只有亮色樣式；「only light」同時告訴 Android Chrome／WebView 不要套用自動深色（會把文字變淡）
+  colorScheme: 'only light',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

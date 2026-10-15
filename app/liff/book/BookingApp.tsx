@@ -82,7 +82,7 @@ export function BookingApp({ liffId }: { liffId: string }) {
   if (liffState.status === 'error') {
     return (
       <main className="p-6">
-        <h1 className="text-lg font-bold">無法開啟預約表單</h1>
+        <h1 className="text-lg font-bold text-gray-900">無法開啟預約表單</h1>
         <p className="mt-2 text-sm text-red-600">{liffState.message}</p>
       </main>
     );
@@ -100,7 +100,7 @@ export function BookingApp({ liffId }: { liffId: string }) {
     return (
       <main className="mx-auto max-w-md p-6 text-center">
         <div className="text-5xl">✅</div>
-        <h1 className="mt-3 text-xl font-bold">預約申請已送出</h1>
+        <h1 className="mt-3 text-xl font-bold text-gray-900">預約申請已送出</h1>
         <p className="mt-2 text-gray-700">編號 {phase.code}</p>
         <p className="mt-4 text-sm text-gray-700">
           {phase.sent
@@ -119,7 +119,7 @@ export function BookingApp({ liffId }: { liffId: string }) {
   if (phase.kind === 'blocked') {
     return (
       <main className="mx-auto max-w-md p-6">
-        <h1 className="text-lg font-bold">您已有進行中的預約</h1>
+        <h1 className="text-lg font-bold text-gray-900">您已有進行中的預約</h1>
         <p className="mt-2 text-sm text-gray-700">
           編號 {phase.openBookings.map((b) => `#${b.id}`).join('、')} 正在等待店家處理。請等候確認通知，或來電{' '}
           {options.store.phones[0]} 更改。
@@ -131,7 +131,7 @@ export function BookingApp({ liffId }: { liffId: string }) {
   return (
     <main className="mx-auto max-w-md p-4">
       <header className="mb-4">
-        <h1 className="text-xl font-bold">{options.store.name}</h1>
+        <h1 className="text-xl font-bold text-gray-900">{options.store.name}</h1>
         <p className="text-xs text-gray-700">線上預約 · 營業時間 {options.store.hoursText}</p>
       </header>
       <BookingForm options={options} submitting={submitting} error={submitError} onSubmit={submit} />

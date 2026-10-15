@@ -4,11 +4,17 @@
  * 全站固定使用亮色主題。
  * 原本的 create-next-app 範本在裝置為深色模式時會把 body 文字改成淺灰（#ededed）；
  * 後台與表單的卡片都是白底，文字沒有另外指定顏色的地方就會變成「白底淺字」看不清楚。
+ * `only light` 另外告訴 Android Chrome／WebView 不要對這個網站套用「自動深色」演算法。
  */
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  color-scheme: light;
+  color-scheme: only light;
+}
+
+html,
+body {
+  color: var(--foreground);
 }
 
 @theme inline {

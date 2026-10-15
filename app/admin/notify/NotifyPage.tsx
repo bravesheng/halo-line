@@ -119,7 +119,7 @@ export function NotifyPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold">通知設定</h1>
+      <h1 className="text-xl font-bold text-gray-900">通知設定</h1>
       <p className="text-sm text-gray-700">
         新預約、顧客回覆、顧客取消與逾期都會以系統通知送到已開啟通知的裝置，不使用 LINE 額度。每台手機或電腦各自開啟一次。
       </p>
@@ -127,7 +127,7 @@ export function NotifyPage() {
       {config && !config.configured && <Notice kind="error">伺服器尚未設定 Web Push 金鑰（WEB_PUSH_*），請聯絡開發者。</Notice>}
 
       <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-3">
-        <h2 className="font-semibold">這台裝置</h2>
+        <h2 className="font-semibold text-gray-900">這台裝置</h2>
         {support === null && <p className="text-sm text-gray-700">偵測中…</p>}
         {support && !support.ok && <Notice kind="info">{REASON_TEXT[support.reason]}</Notice>}
         {support?.ok && (
@@ -150,7 +150,7 @@ export function NotifyPage() {
       </section>
 
       <section className="rounded-xl border border-gray-200 bg-white p-3">
-        <h2 className="mb-2 font-semibold">{me?.name ?? '我'}已開啟通知的裝置</h2>
+        <h2 className="mb-2 font-semibold text-gray-900">{me?.name ?? '我'}已開啟通知的裝置</h2>
         {config && config.subscriptions.length === 0 && <p className="text-sm text-gray-700">還沒有任何裝置</p>}
         <ul className="divide-y divide-gray-100 text-sm">
           {config?.subscriptions.map((s) => (
@@ -167,7 +167,7 @@ export function NotifyPage() {
       </section>
 
       <section className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
-        <h2 className="mb-1 font-semibold">iPhone 設定步驟</h2>
+        <h2 className="mb-1 font-semibold text-gray-900">iPhone 設定步驟</h2>
         <ol className="list-decimal space-y-1 pl-5">
           <li>用 Safari 開啟 halo-line.vercel.app/admin（不要在 LINE 內開）。</li>
           <li>點下方「分享」→「加入主畫面」。</li>

@@ -130,7 +130,7 @@ export function BookingDetail({ id }: { id: number }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">預約 #{data.id}</h1>
+        <h1 className="text-xl font-bold text-gray-900">預約 #{data.id}</h1>
         <span className={`rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
       </div>
       {toast && <Notice kind="success">{toast}</Notice>}
@@ -195,7 +195,7 @@ export function BookingDetail({ id }: { id: number }) {
 
       {mode === 'propose' && (
         <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
-          <h2 className="font-semibold">提出替代時段（最多三組）</h2>
+          <h2 className="font-semibold text-gray-900">提出替代時段（最多三組）</h2>
           <p className="text-xs text-gray-700">顧客會收到一張卡片，點選其中一組即自動確認；這些時段請先在店內保留。</p>
           {options.map((o, i) => (
             <div key={i} className="space-y-2 rounded-lg border border-gray-200 bg-white p-2">
@@ -260,7 +260,7 @@ export function BookingDetail({ id }: { id: number }) {
 
       {mode === 'confirm' && (
         <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
-          <h2 className="font-semibold">確認預約時間</h2>
+          <h2 className="font-semibold text-gray-900">確認預約時間</h2>
           <Field label="日期">
             <select className={inputClass} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}>
               {data.preferredDates.map((d) => (
@@ -306,7 +306,7 @@ export function BookingDetail({ id }: { id: number }) {
 
       {(mode === 'decline' || mode === 'cancel') && (
         <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
-          <h2 className="font-semibold">{mode === 'decline' ? '婉拒這筆預約' : '取消這筆預約'}</h2>
+          <h2 className="font-semibold text-gray-900">{mode === 'decline' ? '婉拒這筆預約' : '取消這筆預約'}</h2>
           <Field label={mode === 'decline' ? '原因（會顯示給顧客）' : '原因（選填，會顯示給顧客）'}>
             <input className={inputClass} value={form.reason} maxLength={200} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
           </Field>

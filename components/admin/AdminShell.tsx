@@ -125,7 +125,7 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
   if (auth.status === 'denied') {
     return (
       <main className="mx-auto max-w-md p-6">
-        <h1 className="text-lg font-bold">無法進入後台</h1>
+        <h1 className="text-lg font-bold text-gray-900">無法進入後台</h1>
         <p className="mt-2 text-sm text-red-600">{auth.message}</p>
       </main>
     );
@@ -136,7 +136,7 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
       <CatalogContext.Provider value={{ catalog: catalog ?? EMPTY_CATALOG, reload: reloadCatalog }}>
       <div className="mx-auto min-h-screen max-w-2xl">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3">
-          <Link href="/admin" className="font-bold">
+          <Link href="/admin" className="font-bold text-gray-900">
             哈囉沙龍 後台
           </Link>
           <nav className="flex items-center gap-3 text-xs text-gray-700">

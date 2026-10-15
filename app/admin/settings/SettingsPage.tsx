@@ -91,7 +91,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold">設定</h1>
+      <h1 className="text-xl font-bold text-gray-900">設定</h1>
       {toast && <Notice kind="success">{toast}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {!canEdit && <Notice kind="info">只有擁有者可以修改服務項目與設計師。</Notice>}

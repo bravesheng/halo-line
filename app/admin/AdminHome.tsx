@@ -99,7 +99,7 @@ export function AdminHome() {
             <li key={b.id}>
               <Link href={`/admin/bookings/${b.id}`} className="block rounded-xl border border-gray-200 bg-white p-3 active:bg-gray-50">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold">
+                  <span className="font-semibold text-gray-900">
                     #{b.id} {b.customerName}
                   </span>
                   <span className={`rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.label}</span>

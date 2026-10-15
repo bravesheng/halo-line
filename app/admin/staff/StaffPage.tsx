@@ -78,7 +78,7 @@ export function StaffPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold">後台人員</h1>
+      <h1 className="text-xl font-bold text-gray-900">後台人員</h1>
       {toast && <Notice kind="success">{toast}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {!isOwner && <Notice kind="info">只有擁有者可以新增或修改人員。</Notice>}

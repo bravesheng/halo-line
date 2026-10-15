@@ -163,7 +163,7 @@ export function NewBooking() {
   if (done) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-bold">新增預約</h1>
+        <h1 className="text-xl font-bold text-gray-900">新增預約</h1>
         <Notice kind="success">
           已建立預約 #{done.id}：{form.customerName}，{formatDateZh(form.date, { withYear: true })} {form.startTime}
           {done.notified ? '，並已用 LINE 通知顧客。' : '。'}
@@ -185,7 +185,7 @@ export function NewBooking() {
   if (!picked) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-bold">新增預約</h1>
+        <h1 className="text-xl font-bold text-gray-900">新增預約</h1>
         <p className="text-sm text-gray-700">
           先選顧客。只能為已加入官方帳號的顧客建立；建立後直接成立為「已確認」，並以 LINE 通知顧客。
         </p>
@@ -238,7 +238,7 @@ export function NewBooking() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">新增預約</h1>
+      <h1 className="text-xl font-bold text-gray-900">新增預約</h1>
       <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar url={picked.pictureUrl} size="h-9 w-9" />

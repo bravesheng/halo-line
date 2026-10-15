@@ -242,7 +242,7 @@ export function BookingDetail({ id }: { id: number }) {
               type="number"
               min={PROPOSAL_EXPIRES_MIN_MINUTES}
               max={PROPOSAL_EXPIRES_MAX_MINUTES}
-              step={5}
+              step={1}
               className={inputClass}
               value={expiresInMinutes}
               onChange={(e) =>

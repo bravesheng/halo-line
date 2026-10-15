@@ -25,7 +25,7 @@
 | 2026-10-10 | Phase 1 以 iPhone 鏡像在正式環境真機驗收通過（#1001 從送出到確認）。後台人員改存資料庫：擁有者在「人員」頁把互動過的 LINE 帳號加為店員、設定是否收通知，不必改環境變數 |
 | 2026-10-10 | **Phase 1 完成（待部署驗收）**：LIFF 七步驟表單、`POST /api/liff/bookings`、M2／M3／M4／M6／M9 Flex 卡片、後台 LINE 登入與白名單、待處理／等顧客／近期／全部清單、確認／婉拒／取消；單元與資料庫整合測試 25 項通過 |
 | 2026-10-14 | 店家可在後台代客建立預約（只限已加好友的顧客，直接 `confirmed`，可不指定設計師）。服務項目與設計師改存資料庫，擁有者在後台「設定」頁維護。表單「服務對象」與「聯絡資料」合併為一步（共六步）；希望時段加「上午／下午時段皆可」，13:00 起算下午；後台「開始時間」改稱「預約時間」；提高淡色文字對比 |
-| 2026-10-15 | 替代時段的顧客回覆期限改以分鐘計，預設 60 分鐘，後台可改（5 分鐘到 7 天）。逾期判定仍在後台讀取、顧客操作與每日排程時進行 |
+| 2026-10-15 | 替代時段的顧客回覆期限改以分鐘計，預設 60 分鐘，後台可改（1 分鐘到 3 天）。逾期判定仍在後台讀取、顧客操作與每日排程時進行 |
 | 2026-10-15 | 表單「希望日期」與「希望時段」合併為一步（共五步）。服務對象選「家人」「朋友」時姓名電話不預填，且送出後不覆蓋顧客「上次填的姓名電話」（只有「本人」才更新） |
 | 2026-10-15 | 表單第五步加「備註（選填）」讓顧客留特殊需求：存 `bookings.customer_note`（最多 200 字），顯示在 M2 摘要卡片與後台詳情 |
 | 2026-10-15 | 希望日期改為只能選一天（表單單選、API 只接受 1 天）。全站固定亮色主題：原範本在裝置深色模式下會把文字改成淺灰，白底卡片上看不清楚；次要文字再加深一級 |
@@ -284,7 +284,7 @@ const ctx = liff.getContext();       // type === 'utou' 才能 sendMessages
 | 頁面 | 功能 |
 |---|---|
 | 待處理 | `submitted`、`customer_rejected`、`expired` 的預約，依送出時間排序，顯示等待時長 |
-| 預約詳情 | 顧客資料（含撥號）、需求、同一顧客的歷史預約；操作：**確認**（日期＋預約時間＋設計師）、**提出替代時段**（1～3 組日期＋時間＋設計師，期限以分鐘計，預設 60 分鐘，可改 5 分鐘到 7 天）、**婉拒**（原因）、**取消**（已確認者） |
+| 預約詳情 | 顧客資料（含撥號）、需求、同一顧客的歷史預約；操作：**確認**（日期＋預約時間＋設計師）、**提出替代時段**（1～3 組日期＋時間＋設計師，期限以分鐘計，預設 60 分鐘，可改 1 分鐘到 3 天）、**婉拒**（原因）、**取消**（已確認者） |
 | 新增預約 | 店家代客建立：從最近互動的顧客挑人（可用 LINE 名稱／姓名／電話搜尋，已封鎖者不可選），填服務、設計師、日期時間後直接成立為 `confirmed` 並 Push M4；不受「明天起三週內」與「同時 2 筆」限制 |
 | 近期預約 | `confirmed` 依日期排序，可切換設計師；用來核對排班與提醒狀態 |
 | 系統 | 本月訊息額度使用量（LINE quota API）、最近一次提醒排程結果 |
@@ -372,7 +372,7 @@ export async function POST(req: Request) {
 | POST | `/api/admin/catalog/:kind` | 新增（`kind`＝`services`｜`designers`；只有擁有者）`{ label }` |
 | PATCH | `/api/admin/catalog/:kind/:id` | `{ label? , isActive?, move?: 'up'\|'down' }` 改名／停用／排序（只有擁有者）；至少保留一個可選項目 |
 | POST | `/api/admin/bookings/:id/confirm` | `{ date, start_time, designer }` → M4 |
-| POST | `/api/admin/bookings/:id/propose` | `{ options: [{date,start_time,designer}], expiresInMinutes }`（預設 60，5～10080）→ M5 |
+| POST | `/api/admin/bookings/:id/propose` | `{ options: [{date,start_time,designer}], expiresInMinutes }`（預設 60，1～4320）→ M5 |
 | POST | `/api/admin/bookings/:id/decline` | `{ reason }` → M6 |
 | POST | `/api/admin/bookings/:id/cancel` | → M6 |
 | GET | `/api/admin/quota` | 轉呼叫 LINE `GET /v2/bot/message/quota/consumption` |

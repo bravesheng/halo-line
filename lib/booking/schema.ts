@@ -78,7 +78,7 @@ export const proposeInputSchema = z.object({
     .number()
     .int()
     .min(PROPOSAL_EXPIRES_MIN_MINUTES, `回覆期限至少 ${PROPOSAL_EXPIRES_MIN_MINUTES} 分鐘`)
-    .max(PROPOSAL_EXPIRES_MAX_MINUTES, '回覆期限最多 7 天')
+    .max(PROPOSAL_EXPIRES_MAX_MINUTES, '回覆期限最多 3 天')
     .default(PROPOSAL_EXPIRES_MINUTES),
 });
 export type ProposeInput = z.infer<typeof proposeInputSchema>;

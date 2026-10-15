@@ -27,6 +27,8 @@ describe('bookingInputSchema', () => {
       [{ ...valid, services: [''] }, '服務項目格式錯誤'],
       [{ ...valid, designer: '' }, '請選擇設計師'],
       [{ ...valid, preferredDates: ['2026-13-01'] }, '日期格式錯誤'],
+      [{ ...valid, preferredDates: [] }, '請選擇日期'],
+      [{ ...valid, preferredDates: ['2026-10-20', '2026-10-21'] }, '只能選擇一天'],
       [{ ...valid, preferredSlots: ['10:45'] }, '時段不在可選範圍'],
       [{ ...valid, phone: '0212345678' }, '手機號碼需為 09 開頭共 10 碼'],
       [{ ...valid, customerName: '' }, '請填寫姓名'],

@@ -197,11 +197,11 @@ export function NewBooking() {
           onChange={(e) => setQ(e.target.value)}
           autoComplete="off"
         />
-        {customers === null && !error && <p className="text-sm text-gray-600">載入中…</p>}
+        {customers === null && !error && <p className="text-sm text-gray-700">載入中…</p>}
         {customers && (
           <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
             {customers.length === 0 && (
-              <li className="px-3 py-2 text-gray-600">{q.trim() ? '找不到符合的顧客' : '還沒有顧客資料；請顧客先把官方帳號加為好友'}</li>
+              <li className="px-3 py-2 text-gray-700">{q.trim() ? '找不到符合的顧客' : '還沒有顧客資料；請顧客先把官方帳號加為好友'}</li>
             )}
             {customers.map((c) => (
               <li key={c.lineUserId}>
@@ -217,7 +217,7 @@ export function NewBooking() {
                       {c.displayName || '（無名稱）'}
                       {c.lastName && c.lastName !== c.displayName ? `（${c.lastName}）` : ''}
                     </span>
-                    <span className="block truncate text-xs text-gray-600">
+                    <span className="block truncate text-xs text-gray-700">
                       {c.lastPhone ? `${c.lastPhone} · ` : ''}
                       {c.bookingCount} 筆預約 · {relativeTime(c.updatedAt)}
                     </span>
@@ -244,7 +244,7 @@ export function NewBooking() {
           <Avatar url={picked.pictureUrl} size="h-9 w-9" />
           <div className="min-w-0">
             <div className="truncate font-medium">{picked.displayName || '（無名稱）'}</div>
-            <div className="text-xs text-gray-600">
+            <div className="text-xs text-gray-700">
               {shortId(picked.lineUserId)} · 另有 {picked.bookingCount} 筆預約
             </div>
           </div>

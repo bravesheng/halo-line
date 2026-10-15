@@ -78,7 +78,7 @@ export function BookingApp({ liffId }: { liffId: string }) {
     }
   }
 
-  if (liffState.status === 'loading') return <main className="p-6 text-center text-gray-600">載入中…</main>;
+  if (liffState.status === 'loading') return <main className="p-6 text-center text-gray-700">載入中…</main>;
   if (liffState.status === 'error') {
     return (
       <main className="p-6">
@@ -94,7 +94,7 @@ export function BookingApp({ liffId }: { liffId: string }) {
       </main>
     );
   }
-  if (!options) return <main className="p-6 text-center text-gray-600">載入中…</main>;
+  if (!options) return <main className="p-6 text-center text-gray-700">載入中…</main>;
 
   if (phase.kind === 'done') {
     return (
@@ -132,7 +132,7 @@ export function BookingApp({ liffId }: { liffId: string }) {
     <main className="mx-auto max-w-md p-4">
       <header className="mb-4">
         <h1 className="text-xl font-bold">{options.store.name}</h1>
-        <p className="text-xs text-gray-600">線上預約 · 營業時間 {options.store.hoursText}</p>
+        <p className="text-xs text-gray-700">線上預約 · 營業時間 {options.store.hoursText}</p>
       </header>
       <BookingForm options={options} submitting={submitting} error={submitError} onSubmit={submit} />
     </main>

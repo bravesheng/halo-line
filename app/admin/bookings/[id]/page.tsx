@@ -13,7 +13,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
 export default function BookingPage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AdminShell liffId={process.env.NEXT_PUBLIC_LIFF_ID_ADMIN ?? ''}>
-      <Suspense fallback={<p className="text-sm text-gray-600">載入中…</p>}>
+      <Suspense fallback={<p className="text-sm text-gray-700">載入中…</p>}>
         <Detail params={params} />
       </Suspense>
     </AdminShell>

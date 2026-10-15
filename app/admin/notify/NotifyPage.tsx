@@ -128,7 +128,7 @@ export function NotifyPage() {
 
       <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-3">
         <h2 className="font-semibold">這台裝置</h2>
-        {support === null && <p className="text-sm text-gray-600">偵測中…</p>}
+        {support === null && <p className="text-sm text-gray-700">偵測中…</p>}
         {support && !support.ok && <Notice kind="info">{REASON_TEXT[support.reason]}</Notice>}
         {support?.ok && (
           <>
@@ -151,12 +151,12 @@ export function NotifyPage() {
 
       <section className="rounded-xl border border-gray-200 bg-white p-3">
         <h2 className="mb-2 font-semibold">{me?.name ?? '我'}已開啟通知的裝置</h2>
-        {config && config.subscriptions.length === 0 && <p className="text-sm text-gray-600">還沒有任何裝置</p>}
+        {config && config.subscriptions.length === 0 && <p className="text-sm text-gray-700">還沒有任何裝置</p>}
         <ul className="divide-y divide-gray-100 text-sm">
           {config?.subscriptions.map((s) => (
             <li key={s.id} className="py-2">
               <div className="truncate">{s.userAgent ? describeUa(s.userAgent) : '裝置'}</div>
-              <div className="text-xs text-gray-600">
+              <div className="text-xs text-gray-700">
                 加入 {new Date(s.createdAt).toLocaleDateString('zh-TW')}
                 {s.lastUsedAt ? `・最近送達 ${new Date(s.lastUsedAt).toLocaleString('zh-TW', { hour12: false })}` : ''}
                 {s.failures > 0 ? `・連續失敗 ${s.failures} 次` : ''}

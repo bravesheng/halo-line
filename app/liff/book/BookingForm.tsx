@@ -63,7 +63,7 @@ export function BookingForm({
       case 0:
         return values.services.length ? '' : '請至少選擇一項服務';
       case 2:
-        return values.preferredDates.length ? '' : '請至少選擇一個日期';
+        return values.preferredDates.length ? '' : '請選擇日期';
       case 3:
         return values.preferredSlots.length ? '' : '請至少選擇一個時段';
       case 4:
@@ -118,7 +118,7 @@ export function BookingForm({
               {s.label}
             </Chip>
           ))}
-          <p className="mt-2 w-full text-xs text-gray-600">可複選</p>
+          <p className="mt-2 w-full text-xs text-gray-700">可複選</p>
         </div>
       )}
 
@@ -141,11 +141,11 @@ export function BookingForm({
 
       {step === 2 && (
         <div className="mt-4">
-          <p className="mb-2 text-xs text-gray-600">可複選；明天起三週內，週三、週四公休</p>
+          <p className="mb-2 text-xs text-gray-700">請選一天；明天起三週內，週三、週四公休</p>
           <Calendar
             dates={options.dates}
             selected={values.preferredDates}
-            onToggle={(d) => setValues((v) => ({ ...v, preferredDates: toggle(v.preferredDates, d).sort() }))}
+            onToggle={(d) => setValues((v) => ({ ...v, preferredDates: v.preferredDates.includes(d) ? [] : [d] }))}
           />
           {values.preferredDates.length > 0 && (
             <p className="mt-2 text-sm text-gray-700">已選：{formatDateListZh(values.preferredDates)}</p>
@@ -180,7 +180,7 @@ export function BookingForm({
               </Chip>
             ))}
           </div>
-          <p className="mt-2 text-xs text-gray-600">
+          <p className="mt-2 text-xs text-gray-700">
             {`請勾選您可以「準時到店」的時間，可複選；店家會從中確認一個時間，請依確認的時間準時抵達。上午＝${morning[0]}–${morning[morning.length - 1]}，下午＝${afternoon[0]} 起。`}
           </p>
           {values.preferredSlots.length > 0 && (
@@ -240,7 +240,7 @@ export function BookingForm({
               ['聯絡電話', values.phone],
             ].map(([k, v]) => (
               <div key={k} className="flex gap-3 px-3 py-2">
-                <dt className="w-20 shrink-0 text-gray-600">{k}</dt>
+                <dt className="w-20 shrink-0 text-gray-700">{k}</dt>
                 <dd className="flex-1">{v}</dd>
               </div>
             ))}

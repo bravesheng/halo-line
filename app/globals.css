@@ -1,22 +1,19 @@
 @import "tailwindcss";
 
+/*
+ * 全站固定使用亮色主題。
+ * 原本的 create-next-app 範本在裝置為深色模式時會把 body 文字改成淺灰（#ededed）；
+ * 後台與表單的卡片都是白底，文字沒有另外指定顏色的地方就會變成「白底淺字」看不清楚。
+ */
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {

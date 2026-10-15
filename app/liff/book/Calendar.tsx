@@ -14,7 +14,7 @@ export function Calendar({
   selected: string[];
   onToggle: (ymd: string) => void;
 }) {
-  if (dates.length === 0) return <p className="text-sm text-gray-600">目前沒有可預約的日期</p>;
+  if (dates.length === 0) return <p className="text-sm text-gray-700">目前沒有可預約的日期</p>;
   const available = new Set(dates);
   const selectedSet = new Set(selected);
   const first = dates[0];
@@ -29,7 +29,7 @@ export function Calendar({
   let lastMonth = '';
   return (
     <div className="select-none">
-      <div className="grid grid-cols-7 text-center text-xs text-gray-600">
+      <div className="grid grid-cols-7 text-center text-xs text-gray-700">
         {WEEK.map((w) => (
           <div key={w} className="py-1">
             {w}

@@ -130,7 +130,7 @@ export function SettingsPage() {
                       </>
                     ) : (
                       <>
-                        <span className={`min-w-0 flex-1 truncate ${it.isActive ? 'text-gray-900' : 'text-gray-600 line-through'}`}>
+                        <span className={`min-w-0 flex-1 truncate ${it.isActive ? 'text-gray-900' : 'text-gray-700 line-through'}`}>
                           {it.label}
                         </span>
                         {!it.isActive && <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">已停用</span>}

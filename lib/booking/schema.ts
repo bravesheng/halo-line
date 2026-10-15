@@ -31,7 +31,7 @@ const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式�
 export const bookingInputSchema = z.object({
   services: servicesSchema,
   designer: designerSchema.nullable(),
-  preferredDates: z.array(dateSchema).min(1, '請至少選擇一個日期').max(21),
+  preferredDates: z.array(dateSchema).min(1, '請選擇日期').max(1, '只能選擇一天'),
   preferredSlots: z
     .array(z.string().refine(isValidSlot, '時段不在可選範圍'))
     .min(1, '請至少選擇一個時段')

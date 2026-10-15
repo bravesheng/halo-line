@@ -70,13 +70,13 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     <label className="block">
       <span className="text-sm font-medium text-gray-700">{label}</span>
       <div className="mt-1">{children}</div>
-      {hint && <span className="mt-1 block text-xs text-gray-600">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-gray-700">{hint}</span>}
     </label>
   );
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-gray-400 px-3 py-2 text-base text-gray-900 placeholder:text-gray-500 focus:border-rose-700 focus:outline-none';
+  'w-full rounded-lg border border-gray-400 px-3 py-2 text-base text-gray-900 placeholder:text-gray-600 focus:border-rose-700 focus:outline-none';
 
 export function Notice({ kind, children }: { kind: 'error' | 'info' | 'success'; children: ReactNode }) {
   const cls = {

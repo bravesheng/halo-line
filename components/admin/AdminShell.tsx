@@ -121,7 +121,7 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
     };
   }, [liffId]);
 
-  if (auth.status === 'loading') return <main className="p-6 text-center text-gray-600">{auth.detail}</main>;
+  if (auth.status === 'loading') return <main className="p-6 text-center text-gray-700">{auth.detail}</main>;
   if (auth.status === 'denied') {
     return (
       <main className="mx-auto max-w-md p-6">
@@ -139,7 +139,7 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
           <Link href="/admin" className="font-bold">
             哈囉沙龍 後台
           </Link>
-          <nav className="flex items-center gap-3 text-xs text-gray-600">
+          <nav className="flex items-center gap-3 text-xs text-gray-700">
             <Link href="/admin/notify" className="underline">
               通知
             </Link>

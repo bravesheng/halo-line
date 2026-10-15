@@ -121,7 +121,7 @@ export function BookingDetail({ id }: { id: number }) {
   }
 
   if (error && !data) return <Notice kind="error">{error}</Notice>;
-  if (!data) return <p className="text-sm text-gray-600">載入中…</p>;
+  if (!data) return <p className="text-sm text-gray-700">載入中…</p>;
 
   const st = STATUS_LABEL[data.status] ?? { label: data.status, cls: 'bg-gray-100' };
   const canAct = ['submitted', 'proposed', 'customer_rejected', 'expired'].includes(data.status);
@@ -151,7 +151,7 @@ export function BookingDetail({ id }: { id: number }) {
       <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
         {requestRows(data, catalog).map(([k, v]) => (
           <div key={k} className="flex gap-3 px-3 py-2">
-            <dt className="w-20 shrink-0 text-gray-600">{k}</dt>
+            <dt className="w-20 shrink-0 text-gray-700">{k}</dt>
             <dd className="flex-1 break-all">
               {k === '聯絡電話' ? (
                 <a className="text-blue-700 underline" href={`tel:${v.replace(/[^0-9+]/g, '')}`}>
@@ -164,7 +164,7 @@ export function BookingDetail({ id }: { id: number }) {
           </div>
         ))}
         <div className="flex gap-3 px-3 py-2">
-          <dt className="w-20 shrink-0 text-gray-600">歷史</dt>
+          <dt className="w-20 shrink-0 text-gray-700">歷史</dt>
           <dd>此顧客另有 {data.customerHistoryCount} 筆預約</dd>
         </div>
       </dl>
@@ -196,7 +196,7 @@ export function BookingDetail({ id }: { id: number }) {
       {mode === 'propose' && (
         <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
           <h2 className="font-semibold">提出替代時段（最多三組）</h2>
-          <p className="text-xs text-gray-600">顧客會收到一張卡片，點選其中一組即自動確認；這些時段請先在店內保留。</p>
+          <p className="text-xs text-gray-700">顧客會收到一張卡片，點選其中一組即自動確認；這些時段請先在店內保留。</p>
           {options.map((o, i) => (
             <div key={i} className="space-y-2 rounded-lg border border-gray-200 bg-white p-2">
               <div className="flex items-center justify-between text-sm font-medium">

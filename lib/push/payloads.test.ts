@@ -15,7 +15,7 @@ const b = {
   customerName: '王小明',
   phone: '0912345678',
   services: ['wash', 'cut'],
-  designer: null,
+  designer: 'gavin',
   preferredDates: ['2026-10-19', '2026-10-20'],
   confirmedDate: null,
   confirmedStartTime: null,
@@ -28,7 +28,8 @@ describe('web push payloads', () => {
     expect(p.title).toBe('新預約申請 #1031');
     expect(p.body).toContain('王小明');
     expect(p.body).toContain('洗髮、剪髮');
-    expect(p.body).toContain('不指定');
+    expect(p.body).toContain('Gavin');
+    expect(newBookingPayload({ ...b, designer: null }, catalog).body).toContain('—');
     expect(p.url).toBe('/admin/bookings/1031');
     expect(p.tag).toBe('booking-1031');
   });

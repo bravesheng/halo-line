@@ -3,7 +3,7 @@ import { bookingInputSchema, confirmInputSchema, firstIssueMessage, normalizePho
 
 const valid = {
   services: ['wash', 'cut'],
-  designer: null,
+  designer: 'gavin',
   preferredDates: ['2026-10-20'],
   preferredSlots: ['10:30', '11:00'],
   serviceTarget: 'self',
@@ -39,6 +39,7 @@ describe('bookingInputSchema', () => {
       [{ ...valid, services: [] }, '請至少選擇一項服務'],
       [{ ...valid, services: [''] }, '服務項目格式錯誤'],
       [{ ...valid, designer: '' }, '請選擇設計師'],
+      [{ ...valid, designer: null }, '請選擇設計師'],
       [{ ...valid, preferredDates: ['2026-13-01'] }, '日期格式錯誤'],
       [{ ...valid, preferredDates: [] }, '請選擇日期'],
       [{ ...valid, preferredDates: ['2026-10-20', '2026-10-21'] }, '只能選擇一天'],
@@ -89,10 +90,10 @@ describe('storeBookingInputSchema（店家代客建立）', () => {
     }
   });
 
-  it('設計師可以不指定（null）', () => {
+  it('設計師必填，不接受 null', () => {
     const r = storeBookingInputSchema.safeParse({ ...valid, designer: null });
-    expect(r.success).toBe(true);
-    if (r.success) expect(r.data.designer).toBeNull();
+    expect(r.success).toBe(false);
+    if (!r.success) expect(firstIssueMessage(r.error)).toBe('請選擇設計師');
   });
 
   it('錯誤資料給出中文訊息', () => {

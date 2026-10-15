@@ -30,7 +30,7 @@ const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式�
 
 export const bookingInputSchema = z.object({
   services: servicesSchema,
-  designer: designerSchema.nullable(),
+  designer: designerSchema,
   preferredDates: z.array(dateSchema).min(1, '請選擇日期').max(1, '只能選擇一天'),
   preferredSlots: z
     .array(z.string().refine(isValidSlot, '時段不在可選範圍'))
@@ -83,14 +83,14 @@ export const proposeInputSchema = z.object({
 });
 export type ProposeInput = z.infer<typeof proposeInputSchema>;
 
-/** 店家在後台代客建立預約：直接成立為已確認，日期與時間必填；設計師可「不指定」（null） */
+/** 店家在後台代客建立預約：直接成立為已確認，日期、時間、設計師都必填 */
 export const storeBookingInputSchema = z.object({
   lineUserId: z.string().regex(LINE_USER_ID_RE, 'LINE userId 格式錯誤'),
   customerName: customerNameSchema,
   phone: phoneSchema,
   serviceTarget: z.enum(SERVICE_TARGET_CODES, { error: '請選擇服務對象' }).default('self'),
   services: servicesSchema,
-  designer: designerSchema.nullable(),
+  designer: designerSchema,
   date: dateSchema,
   startTime: timeSchema,
   note: z.string().trim().max(200).optional(),

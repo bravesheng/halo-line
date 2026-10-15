@@ -444,7 +444,7 @@ async function wasConfirmNotified(bookingId: number): Promise<boolean> {
 /**
  * 店家在後台替顧客建立預約：
  * - 只限已加入官方帳號的顧客（customers 有資料且未封鎖），否則 LINE 通知送不到
- * - 直接成立為 confirmed，推送 M4 預約成功卡片；隔日提醒由既有排程處理；設計師可不指定（null）
+ * - 直接成立為 confirmed，推送 M4 預約成功卡片；隔日提醒由既有排程處理
  * - 不受顧客自助預約的「明天起三週內」與「同時最多 2 筆」限制，店家自行判斷
  * - 帶 idempotencyKey 時重送回同一筆（後台表單重試用）
  */

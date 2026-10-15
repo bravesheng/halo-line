@@ -15,7 +15,7 @@ const USER = { userId: 'Utest00000000000000000000000000001', name: '測試顧客
 const dates = availableDates();
 const input = {
   services: ['wash', 'cut'] as ('wash' | 'cut')[],
-  designer: null,
+  designer: 'gavin',
   preferredDates: [dates[1], dates[0]],
   preferredSlots: ['11:00', '10:30', '15:00'],
   serviceTarget: 'self' as const,

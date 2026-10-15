@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useCatalog } from '@/components/admin/AdminShell';
 import { relativeTime } from '@/components/admin/format';
 import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
-import { DESIGNER_ANY_LABEL, SERVICE_TARGETS } from '@/config/salon';
+import { SERVICE_TARGETS } from '@/config/salon';
 import { formatDateZh, isClosedDay, isYmd, todayYmd } from '@/lib/booking/dates';
 import { ALL_SLOTS } from '@/lib/booking/slots';
 import { activeItems, serviceGroups } from '@/lib/catalog';
@@ -37,7 +37,7 @@ const EMPTY_FORM: FormState = {
   phone: '',
   serviceTarget: SERVICE_TARGETS[0].code,
   services: [],
-  /** 空字串＝不指定 */
+  /** 選顧客時帶入第一位可選的設計師 */
   designer: '',
   date: '',
   startTime: ALL_SLOTS[0],
@@ -98,7 +98,7 @@ export function NewBooking() {
   function pick(c: Customer) {
     setPicked(c);
     setError('');
-    setForm({ ...EMPTY_FORM, customerName: c.lastName || c.displayName, phone: c.lastPhone });
+    setForm({ ...EMPTY_FORM, designer: designers[0]?.code ?? '', customerName: c.lastName || c.displayName, phone: c.lastPhone });
     idempotencyKey.current = '';
   }
 
@@ -128,7 +128,13 @@ export function NewBooking() {
   const dateOk = dateValid && form.date >= today;
   const closed = dateValid && isClosedDay(form.date);
   const canSubmit =
-    !busy && picked !== null && form.services.length > 0 && dateOk && form.customerName.trim() !== '' && form.phone.trim() !== '';
+    !busy &&
+    picked !== null &&
+    form.services.length > 0 &&
+    form.designer !== '' &&
+    dateOk &&
+    form.customerName.trim() !== '' &&
+    form.phone.trim() !== '';
 
   async function submit() {
     if (!picked || !canSubmit) return;
@@ -145,7 +151,7 @@ export function NewBooking() {
           phone: form.phone,
           serviceTarget: form.serviceTarget,
           services: form.services,
-          designer: form.designer || null,
+          designer: form.designer,
           date: form.date,
           startTime: form.startTime,
           note: form.note.trim() || undefined,
@@ -295,7 +301,7 @@ export function NewBooking() {
         </div>
         <Field label="設計師">
           <select className={inputClass} value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })}>
-            <option value="">{DESIGNER_ANY_LABEL}</option>
+            {designers.length === 0 && <option value="">（沒有可選的設計師，請先到「設定」新增）</option>}
             {designers.map((d) => (
               <option key={d.code} value={d.code}>
                 {d.label}

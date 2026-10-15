@@ -100,15 +100,6 @@ describe('店家代客建立預約（整合測試，使用本機資料庫）', (
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it('可以不指定設計師：設計師欄位為 null，卡片顯示「不指定」', async () => {
-    const r = await createBookingByStore({ ...input, designer: null }, 'Uadmin');
-    expect(r.created).toBe(true);
-    expect(r.booking.designer).toBeNull();
-    expect(r.booking.confirmedDesigner).toBeNull();
-    const [, messages] = pushMock.mock.calls[0] as unknown as [string, Array<{ altText: string }>];
-    expect(messages[0].altText).toContain('不指定');
-  });
-
   it('設計師或服務項目不在清單內時拒絕', async () => {
     await expect(createBookingByStore({ ...input, designer: 'nobody' }, 'Uadmin')).rejects.toThrow(/設計師不在清單內/);
     await expect(createBookingByStore({ ...input, services: ['perm'] }, 'Uadmin')).rejects.toThrow(/服務項目不在清單內/);

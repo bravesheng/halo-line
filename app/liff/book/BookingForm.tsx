@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Calendar } from './Calendar';
 import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
-import { DESIGNER_ANY_LABEL } from '@/config/salon';
 import { formatDateListZh } from '@/lib/booking/dates';
 import { normalizePhone } from '@/lib/booking/schema';
 import { formatSlotStarts, slotsOfPeriod } from '@/lib/booking/slots';
@@ -89,6 +88,8 @@ export function BookingForm({
     switch (step) {
       case 0:
         return values.services.length ? '' : '請至少選擇一項服務';
+      case 1:
+        return values.designer ? '' : '請選擇設計師';
       case 2:
         if (!values.preferredDates.length) return '請選擇日期';
         if (!values.preferredSlots.length) return '請至少選擇一個時段';
@@ -103,7 +104,7 @@ export function BookingForm({
   }, [step, values]);
 
   const labelOf = (list: ReadonlyArray<{ code: string; label: string }>, code: string | null) =>
-    list.find((x) => x.code === code)?.label ?? DESIGNER_ANY_LABEL;
+    list.find((x) => x.code === code)?.label ?? '—';
 
   const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
   const back = () => setStep((s) => Math.max(s - 1, 0));
@@ -161,9 +162,6 @@ export function BookingForm({
 
       {step === 1 && (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Chip active={values.designer === null} onClick={() => setValues((v) => ({ ...v, designer: null }))}>
-            {DESIGNER_ANY_LABEL}
-          </Chip>
           {options.designers.map((d) => (
             <Chip
               key={d.code}

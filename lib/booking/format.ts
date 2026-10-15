@@ -1,4 +1,4 @@
-import { DESIGNER_ANY_LABEL, SERVICE_TARGETS, labelOf } from '@/config/salon';
+import { SERVICE_TARGETS, labelOf } from '@/config/salon';
 import { formatDateListZh } from '@/lib/booking/dates';
 import { formatSlotStarts } from '@/lib/booking/slots';
 import { codeLabel, type Catalog } from '@/lib/catalog';
@@ -8,8 +8,9 @@ export function serviceLabels(codes: readonly string[], catalog: Catalog): strin
   return codes.map((c) => codeLabel(catalog.services, c)).join('、');
 }
 
+/** 設計師為必選；只有改版前的舊預約可能沒有，顯示「—」 */
 export function designerLabel(code: string | null | undefined, catalog: Catalog): string {
-  return code ? codeLabel(catalog.designers, code) : DESIGNER_ANY_LABEL;
+  return code ? codeLabel(catalog.designers, code) : '—';
 }
 
 export function targetLabel(code: string): string {

@@ -65,7 +65,10 @@ export function BookingDetail({ id }: { id: number }) {
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'view' | 'confirm' | 'propose' | 'decline' | 'cancel'>('view');
   const [options, setOptions] = useState<OptionRow[]>([]);
-  const [expiresInMinutes, setExpiresInMinutes] = useState(PROPOSAL_EXPIRES_MINUTES);
+  // 回覆期限輸入框保留原始文字，使用者才能清空重打；送出時才轉成分鐘數
+  const [expiresInput, setExpiresInput] = useState(String(PROPOSAL_EXPIRES_MINUTES));
+  const expiresParsed = /^\d+$/.test(expiresInput.trim()) ? Number(expiresInput.trim()) : NaN;
+  const expiresValid = expiresParsed >= PROPOSAL_EXPIRES_MIN_MINUTES && expiresParsed <= PROPOSAL_EXPIRES_MAX_MINUTES;
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [form, setForm] = useState({ date: '', startTime: '', designer: '', note: '', reason: '' });
@@ -240,23 +243,31 @@ export function BookingDetail({ id }: { id: number }) {
           <Field label="顧客回覆期限（分鐘）" hint={`預設 ${PROPOSAL_EXPIRES_MINUTES} 分鐘；逾期後這筆會回到「待處理」`}>
             <input
               type="number"
+              inputMode="numeric"
               min={PROPOSAL_EXPIRES_MIN_MINUTES}
               max={PROPOSAL_EXPIRES_MAX_MINUTES}
               step={1}
               className={inputClass}
-              value={expiresInMinutes}
-              onChange={(e) =>
-                setExpiresInMinutes(
-                  Math.max(PROPOSAL_EXPIRES_MIN_MINUTES, Math.min(PROPOSAL_EXPIRES_MAX_MINUTES, Number(e.target.value) || PROPOSAL_EXPIRES_MINUTES)),
-                )
-              }
+              value={expiresInput}
+              onChange={(e) => setExpiresInput(e.target.value)}
+              onBlur={() => {
+                // 離開欄位時只把超出範圍的數字夾回範圍；空白不自動補值，讓使用者自己填
+                if (Number.isNaN(expiresParsed)) return;
+                const clamped = Math.max(PROPOSAL_EXPIRES_MIN_MINUTES, Math.min(PROPOSAL_EXPIRES_MAX_MINUTES, expiresParsed));
+                if (clamped !== expiresParsed) setExpiresInput(String(clamped));
+              }}
             />
           </Field>
+          {!expiresValid && (
+            <p className="text-xs text-red-600">
+              請輸入 {PROPOSAL_EXPIRES_MIN_MINUTES}～{PROPOSAL_EXPIRES_MAX_MINUTES} 之間的整數分鐘
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <SecondaryButton onClick={() => setMode('view')}>返回</SecondaryButton>
             <PrimaryButton
-              disabled={busy || options.some((o) => !o.date)}
-              onClick={() => act('propose', { options, expiresInMinutes }, '已送出替代時段，等顧客回覆')}
+              disabled={busy || options.some((o) => !o.date) || !expiresValid}
+              onClick={() => act('propose', { options, expiresInMinutes: expiresParsed }, '已送出替代時段，等顧客回覆')}
             >
               {busy ? '處理中…' : '送出並通知顧客'}
             </PrimaryButton>

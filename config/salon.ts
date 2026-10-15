@@ -9,8 +9,8 @@ export const STORE = {
   lineBasicId: '@xud1008h',
   address: '新北市蘆洲區重陽一街17號1F',
   mapUrl: 'https://maps.app.goo.gl/n75WY9w68H2Nv3ov9',
-  /** 卡片上顯示的預約電話，手機在前 */
-  phones: ['0903-141-633', '02-8285-7626'],
+  /** 卡片上顯示的預約電話（02-8285-7626 已停用，2026-10-15 移除） */
+  phones: ['0903-141-633'],
   hoursText: '10:30–19:00（週三、週四公休）',
   /**
    * M1 入口卡片的橫幅圖。目前暫用 LINE 頭像 CDN 網址，

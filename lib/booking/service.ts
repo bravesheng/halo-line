@@ -307,7 +307,7 @@ export async function proposeAlternatives(id: number, input: ProposeInput, actor
   if (options.some((o) => o.date < today)) throw new HttpError(400, '替代時段不能是過去的日期');
   const catalog = await loadCatalog();
   for (const o of options) assertActiveDesigner(o.designer, catalog);
-  const expiresAt = new Date(Date.now() + input.expiresInHours * 3600 * 1000);
+  const expiresAt = new Date(Date.now() + input.expiresInMinutes * 60 * 1000);
 
   const updated = await prisma.booking.updateMany({
     where: { id, status: { in: OPEN_STATUSES } },

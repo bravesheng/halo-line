@@ -44,7 +44,7 @@ describe('Phase 2：替代時段、顧客回覆、取消', () => {
     const { booking } = await service.createBooking(USER, input, 'p2-key-aaaaaaaa');
     const proposed = await service.proposeAlternatives(
       booking.id,
-      { options: [{ date: dates[1], startTime: '15:00', designer: 'yoco' }, { date: dates[2], startTime: '10:30', designer: 'gavin' }], expiresInHours: 24 },
+      { options: [{ date: dates[1], startTime: '15:00', designer: 'yoco' }, { date: dates[2], startTime: '10:30', designer: 'gavin' }], expiresInMinutes: 1440 },
       'Uadmin',
     );
     expect(proposed.status).toBe('proposed');
@@ -81,11 +81,11 @@ describe('Phase 2：替代時段、顧客回覆、取消', () => {
 
   it('顧客表示都不方便 → customer_rejected，店家可再提或婉拒', async () => {
     const { booking } = await service.createBooking(USER, input, 'p2-key-bbbbbbbb');
-    await service.proposeAlternatives(booking.id, { options: [{ date: dates[1], startTime: '15:00', designer: 'yoco' }], expiresInHours: 24 }, 'Uadmin');
+    await service.proposeAlternatives(booking.id, { options: [{ date: dates[1], startTime: '15:00', designer: 'yoco' }], expiresInMinutes: 1440 }, 'Uadmin');
     const r = await service.customerReject(booking.id, USER.userId);
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.booking.status).toBe('customer_rejected');
-    const re = await service.proposeAlternatives(booking.id, { options: [{ date: dates[3], startTime: '16:00', designer: 'gavin' }], expiresInHours: 1 }, 'Uadmin');
+    const re = await service.proposeAlternatives(booking.id, { options: [{ date: dates[3], startTime: '16:00', designer: 'gavin' }], expiresInMinutes: 60 }, 'Uadmin');
     expect(re.status).toBe('proposed');
     const declined = await service.declineBooking(booking.id, '近期排滿', 'Uadmin');
     expect(declined.status).toBe('declined');
@@ -93,7 +93,7 @@ describe('Phase 2：替代時段、顧客回覆、取消', () => {
 
   it('逾期提案 → expired，排程會拿到編號', async () => {
     const { booking } = await service.createBooking(USER, input, 'p2-key-cccccccc');
-    await service.proposeAlternatives(booking.id, { options: [{ date: dates[1], startTime: '15:00', designer: 'yoco' }], expiresInHours: 1 }, 'Uadmin');
+    await service.proposeAlternatives(booking.id, { options: [{ date: dates[1], startTime: '15:00', designer: 'yoco' }], expiresInMinutes: 60 }, 'Uadmin');
     await prisma.booking.update({ where: { id: booking.id }, data: { proposalExpiresAt: new Date(Date.now() - 1000) } });
     const ids = await service.expireDueProposalIds();
     expect(ids).toContain(booking.id);
@@ -120,7 +120,7 @@ describe('Phase 2：替代時段、顧客回覆、取消', () => {
   it('過去日期不能當替代時段', async () => {
     const { booking } = await service.createBooking(USER, input, 'p2-key-eeeeeeee');
     await expect(
-      service.proposeAlternatives(booking.id, { options: [{ date: '2020-01-01', startTime: '10:30', designer: 'gavin' }], expiresInHours: 24 }, 'Uadmin'),
+      service.proposeAlternatives(booking.id, { options: [{ date: '2020-01-01', startTime: '10:30', designer: 'gavin' }], expiresInMinutes: 1440 }, 'Uadmin'),
     ).rejects.toThrow(/過去/);
     await service.customerCancel(booking.id, USER.userId);
   });

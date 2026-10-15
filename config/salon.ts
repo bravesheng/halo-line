@@ -62,9 +62,11 @@ export const TIMEZONE = 'Asia/Taipei';
 
 /** 同一顧客同時未結案的預約上限 */
 export const MAX_OPEN_BOOKINGS_PER_CUSTOMER = 2;
-/** 替代時段最多幾組、顧客回覆期限 */
+/** 替代時段最多幾組、顧客回覆期限（分鐘，後台可改；5 分鐘到 7 天） */
 export const PROPOSAL_MAX_OPTIONS = 3;
-export const PROPOSAL_EXPIRES_HOURS = 24;
+export const PROPOSAL_EXPIRES_MINUTES = 60;
+export const PROPOSAL_EXPIRES_MIN_MINUTES = 5;
+export const PROPOSAL_EXPIRES_MAX_MINUTES = 7 * 24 * 60;
 /** 隔日提醒的發送時間（台北時間整點），需與 vercel.json 的 cron 一致 */
 export const REMINDER_HOUR_TAIPEI = 18;
 

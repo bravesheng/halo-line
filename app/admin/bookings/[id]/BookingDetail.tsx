@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useCatalog } from '@/components/admin/AdminShell';
 import { STATUS_LABEL, confirmedText, requestRows, type BookingLike } from '@/components/admin/format';
 import { Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
+import { PROPOSAL_EXPIRES_MAX_MINUTES, PROPOSAL_EXPIRES_MINUTES, PROPOSAL_EXPIRES_MIN_MINUTES } from '@/config/salon';
 import { formatDateZh } from '@/lib/booking/dates';
 import { designerLabel } from '@/lib/booking/format';
 import { ALL_SLOTS } from '@/lib/booking/slots';
@@ -64,7 +65,7 @@ export function BookingDetail({ id }: { id: number }) {
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'view' | 'confirm' | 'propose' | 'decline' | 'cancel'>('view');
   const [options, setOptions] = useState<OptionRow[]>([]);
-  const [expiresInHours, setExpiresInHours] = useState(24);
+  const [expiresInMinutes, setExpiresInMinutes] = useState(PROPOSAL_EXPIRES_MINUTES);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [form, setForm] = useState({ date: '', startTime: '', designer: '', note: '', reason: '' });
@@ -236,21 +237,26 @@ export function BookingDetail({ id }: { id: number }) {
           {options.length < 3 && (
             <SecondaryButton onClick={() => setOptions([...options, { ...options[options.length - 1] }])}>＋ 再加一組</SecondaryButton>
           )}
-          <Field label="顧客回覆期限（小時）">
+          <Field label="顧客回覆期限（分鐘）" hint={`預設 ${PROPOSAL_EXPIRES_MINUTES} 分鐘；逾期後這筆會回到「待處理」`}>
             <input
               type="number"
-              min={1}
-              max={168}
+              min={PROPOSAL_EXPIRES_MIN_MINUTES}
+              max={PROPOSAL_EXPIRES_MAX_MINUTES}
+              step={5}
               className={inputClass}
-              value={expiresInHours}
-              onChange={(e) => setExpiresInHours(Math.max(1, Math.min(168, Number(e.target.value) || 24)))}
+              value={expiresInMinutes}
+              onChange={(e) =>
+                setExpiresInMinutes(
+                  Math.max(PROPOSAL_EXPIRES_MIN_MINUTES, Math.min(PROPOSAL_EXPIRES_MAX_MINUTES, Number(e.target.value) || PROPOSAL_EXPIRES_MINUTES)),
+                )
+              }
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <SecondaryButton onClick={() => setMode('view')}>返回</SecondaryButton>
             <PrimaryButton
               disabled={busy || options.some((o) => !o.date)}
-              onClick={() => act('propose', { options, expiresInHours }, '已送出替代時段，等顧客回覆')}
+              onClick={() => act('propose', { options, expiresInMinutes }, '已送出替代時段，等顧客回覆')}
             >
               {busy ? '處理中…' : '送出並通知顧客'}
             </PrimaryButton>

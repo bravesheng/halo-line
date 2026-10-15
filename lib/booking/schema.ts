@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SERVICE_TARGET_CODES } from '@/config/salon';
+import { PROPOSAL_EXPIRES_MAX_MINUTES, PROPOSAL_EXPIRES_MINUTES, PROPOSAL_EXPIRES_MIN_MINUTES, SERVICE_TARGET_CODES } from '@/config/salon';
 import { isYmd } from '@/lib/booking/dates';
 import { isValidSlot } from '@/lib/booking/slots';
 
@@ -74,7 +74,12 @@ export const proposeInputSchema = z.object({
     )
     .min(1, '請至少提供一組時段')
     .max(3, '最多三組時段'),
-  expiresInHours: z.number().int().min(1).max(168).default(24),
+  expiresInMinutes: z
+    .number()
+    .int()
+    .min(PROPOSAL_EXPIRES_MIN_MINUTES, `回覆期限至少 ${PROPOSAL_EXPIRES_MIN_MINUTES} 分鐘`)
+    .max(PROPOSAL_EXPIRES_MAX_MINUTES, '回覆期限最多 7 天')
+    .default(PROPOSAL_EXPIRES_MINUTES),
 });
 export type ProposeInput = z.infer<typeof proposeInputSchema>;
 

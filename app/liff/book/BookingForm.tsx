@@ -227,12 +227,12 @@ export function BookingForm({
               onChange={(e) => setValues((v) => ({ ...v, phone: e.target.value }))}
             />
           </Field>
-          <Field label="備註（選填）" hint={`特殊需求或想先讓店家知道的事，最多 200 字（${values.customerNote.length}/200）`}>
+          <Field label="備註（選填）" hint={`最多 200 字（${values.customerNote.length}/200）`}>
             <textarea
               className={inputClass}
               rows={3}
               maxLength={200}
-              placeholder="例如：想修瀏海就好、頭皮較敏感、可能會晚 5 分鐘到"
+              placeholder="有什麼特別需求，這邊可留言"
               value={values.customerNote}
               onChange={(e) => setValues((v) => ({ ...v, customerNote: e.target.value }))}
             />

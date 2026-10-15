@@ -80,7 +80,8 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> NEXT_PUBLIC_LIFF_ID_BOOK=<正式 LIFF I
 
 ## 部署後檢查
 
-- `GET /api/health`：回傳資料庫主機名稱、已套用的 migration 數與延遲，不含任何密鑰。
+- 後台標題下方顯示版本：commit 前 7 碼與建置時間（台北），由 `next.config.ts` 在建置時寫入；用來確認部署是否已更新。
+- `GET /api/health`：回傳版本、資料庫主機名稱、已套用的 migration 數與延遲，不含任何密鑰。
 - `GET /api/line/webhook`：Webhook 存活檢查。
 
 ## 進度

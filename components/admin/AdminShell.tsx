@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { EMPTY_CATALOG, type Catalog } from '@/lib/catalog';
+import { versionText } from '@/lib/version';
 
 interface AdminUser {
   userId: string;
@@ -136,8 +137,9 @@ export function AdminShell({ liffId, children }: { liffId: string; children: Rea
       <CatalogContext.Provider value={{ catalog: catalog ?? EMPTY_CATALOG, reload: reloadCatalog }}>
       <div className="mx-auto min-h-screen max-w-2xl">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3">
-          <Link href="/admin" className="font-bold text-gray-900">
-            哈囉沙龍 後台
+          <Link href="/admin" className="leading-tight">
+            <span className="block font-bold text-gray-900">哈囉沙龍 後台</span>
+            <span className="block text-[11px] text-gray-700">版本 {versionText()}</span>
           </Link>
           <nav className="flex items-center gap-3 text-xs text-gray-700">
             <Link href="/admin/notify" className="underline">

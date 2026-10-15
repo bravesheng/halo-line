@@ -3,8 +3,8 @@
  * 三格都是送出一句文字訊息，由 Webhook 回覆對應卡片：
  * 「線上預約」送「預約」→ M1 入口卡片（有「立即預約」與「撥打電話」按鈕），不直接開網頁。
  *
- *   npx tsx scripts/richmenu/deploy.ts            # 使用 .env.local（開發用帳號）
- *   LINE_CHANNEL_ACCESS_TOKEN=... NEXT_PUBLIC_LIFF_ID_BOOK=... npx tsx scripts/richmenu/deploy.ts   # 正式帳號
+ *   npx tsx scripts/richmenu/deploy.ts                                   # 使用 .env.local（開發用帳號）
+ *   LINE_CHANNEL_ACCESS_TOKEN=<正式 token> npx tsx scripts/richmenu/deploy.ts   # 正式帳號
  *
  * 同名（RICH_MENU_NAME）的舊選單會先刪除，再建立新的並設為所有使用者的預設選單。
  */
@@ -17,9 +17,8 @@ loadEnv({ path: ['.env.local', '.env'] });
 
 const RICH_MENU_NAME = 'halo-main-v1';
 const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
-const liffId = process.env.NEXT_PUBLIC_LIFF_ID_BOOK;
-if (!token || !liffId) {
-  console.error('缺少 LINE_CHANNEL_ACCESS_TOKEN 或 NEXT_PUBLIC_LIFF_ID_BOOK');
+if (!token) {
+  console.error('缺少 LINE_CHANNEL_ACCESS_TOKEN');
   process.exit(1);
 }
 

@@ -62,11 +62,13 @@ docs/                 規劃書與設定清單
 npx tsx scripts/richmenu/deploy.ts
 ```
 
-預設讀 `.env.local`（開發用帳號）。正式帳號改用該帳號的 token 與 LIFF ID：
+預設讀 `.env.local`（開發用帳號）。正式帳號改用該帳號的 Channel access token（LINE Developers Console → Messaging API channel → Channel access token）：
 
 ```bash
-LINE_CHANNEL_ACCESS_TOKEN=<正式 token> NEXT_PUBLIC_LIFF_ID_BOOK=<正式 LIFF ID> npx tsx scripts/richmenu/deploy.ts
+LINE_CHANNEL_ACCESS_TOKEN=<正式 token> npx tsx scripts/richmenu/deploy.ts
 ```
+
+選單的三格都只是送出文字訊息，所以不需要 LIFF ID。選單內容（動作）有改時要重跑一次才會生效；顧客端可能要關掉聊天室再開才會看到新選單。
 
 改圖時編輯 `menu.svg`，用瀏覽器畫到 2500×843 的 canvas 輸出 JPEG（檔案需小於 1 MB），覆蓋 `menu.jpg` 後重跑指令。
 

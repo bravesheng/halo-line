@@ -1,18 +1,31 @@
 import { randomBytes } from 'node:crypto';
-import { activeItems, isActiveCode, type Catalog, type CatalogItem, type CatalogKind } from '@/lib/catalog';
+import {
+  activeItems,
+  isActiveCode,
+  isSelectableService,
+  selectableServices,
+  type Catalog,
+  type CatalogItem,
+  type CatalogKind,
+  type ServiceCategory,
+  type ServiceItem,
+} from '@/lib/catalog';
 import { isUniqueViolation, prisma } from '@/lib/db';
 import { HttpError } from '@/lib/http';
 
-const select = { id: true, code: true, label: true, sortOrder: true, isActive: true } as const;
+const itemSelect = { id: true, code: true, label: true, sortOrder: true, isActive: true } as const;
+const serviceSelect = { ...itemSelect, categoryId: true } as const;
+const categorySelect = { id: true, label: true, sortOrder: true, isActive: true } as const;
 const orderBy = [{ sortOrder: 'asc' as const }, { id: 'asc' as const }];
 
-/** 全部項目（含停用），依排序；顯示名稱與後台維護都用這份 */
+/** 全部大項、細項（含停用與舊項目）與設計師，依排序；顯示名稱與後台維護都用這份 */
 export async function loadCatalog(): Promise<Catalog> {
-  const [services, designers] = await Promise.all([
-    prisma.service.findMany({ select, orderBy }),
-    prisma.designer.findMany({ select, orderBy }),
+  const [categories, services, designers] = await Promise.all([
+    prisma.serviceCategory.findMany({ select: categorySelect, orderBy }),
+    prisma.service.findMany({ select: serviceSelect, orderBy }),
+    prisma.designer.findMany({ select: itemSelect, orderBy }),
   ]);
-  return { services, designers };
+  return { categories, services, designers };
 }
 
 // ---------------------------------------------------------------------------
@@ -20,7 +33,7 @@ export async function loadCatalog(): Promise<Catalog> {
 // ---------------------------------------------------------------------------
 
 export function assertActiveServices(codes: readonly string[], catalog: Catalog): void {
-  const bad = codes.filter((c) => !isActiveCode(catalog.services, c));
+  const bad = codes.filter((c) => !isSelectableService(catalog, c));
   if (bad.length > 0) throw new HttpError(400, '服務項目不在清單內，請重新選擇');
 }
 
@@ -30,10 +43,8 @@ export function assertActiveDesigner(code: string | null | undefined, catalog: C
 }
 
 // ---------------------------------------------------------------------------
-// 後台維護（只有擁有者）：新增、改名、排序、停用／啟用；不提供刪除，舊預約才能對到名稱
+// 後台維護：新增、改名、排序、停用／啟用；不提供刪除，舊預約才能對到名稱
 // ---------------------------------------------------------------------------
-
-const KIND_ZH: Record<CatalogKind, string> = { service: '服務項目', designer: '設計師' };
 
 function cleanLabel(raw: string): string {
   const label = raw.replace(/\s+/g, ' ').trim();
@@ -42,37 +53,86 @@ function cleanLabel(raw: string): string {
   return label;
 }
 
-/** 兩張表結構相同；用這層把 kind 對到對應的表，型別維持一致 */
-function repo(kind: CatalogKind) {
-  type Patch = { label?: string; isActive?: boolean; sortOrder?: number };
-  if (kind === 'service') {
-    return {
-      prefix: 's',
-      findMany: () => prisma.service.findMany({ select, orderBy }),
-      findById: (id: number) => prisma.service.findUnique({ where: { id }, select }),
-      create: (data: { code: string; label: string; sortOrder: number }) => prisma.service.create({ data, select }),
-      update: (id: number, data: Patch) => prisma.service.update({ where: { id }, data, select }),
-    };
-  }
-  return {
-    prefix: 'd',
-    findMany: () => prisma.designer.findMany({ select, orderBy }),
-    findById: (id: number) => prisma.designer.findUnique({ where: { id }, select }),
-    create: (data: { code: string; label: string; sortOrder: number }) => prisma.designer.create({ data, select }),
-    update: (id: number, data: Patch) => prisma.designer.update({ where: { id }, data, select }),
-  };
+function newCode(prefix: string): string {
+  return `${prefix}_${randomBytes(4).toString('hex')}`;
 }
 
-export async function createCatalogItem(kind: CatalogKind, rawLabel: string): Promise<CatalogItem> {
+/** 把 list 內 id 的項目往上／下移一格，回傳重新編號後的順序；在邊界時回傳 null */
+function moved<T extends { id: number }>(list: T[], id: number, dir: 'up' | 'down'): T[] | null {
+  const idx = list.findIndex((x) => x.id === id);
+  const j = dir === 'up' ? idx - 1 : idx + 1;
+  if (idx < 0 || j < 0 || j >= list.length) return null;
+  const out = [...list];
+  [out[idx], out[j]] = [out[j], out[idx]];
+  return out;
+}
+
+/**
+ * 停用大項或細項前的保護：原本有可選細項的話，改完至少要剩一個。
+ * 剛改版、店家還沒建立細項時（原本就沒有可選的）不擋，否則什麼都不能動。
+ */
+function assertStillSelectable(before: Catalog, after: Catalog): void {
+  if (selectableServices(before).length > 0 && selectableServices(after).length === 0) {
+    throw new HttpError(409, '至少要保留一個可選的服務細項');
+  }
+}
+
+// ---- 大項 ----
+
+export async function createCategory(rawLabel: string): Promise<ServiceCategory> {
   const label = cleanLabel(rawLabel);
-  const r = repo(kind);
-  const all = await r.findMany();
-  if (all.some((x) => x.label === label)) throw new HttpError(409, `已經有同名的${KIND_ZH[kind]}`);
+  const all = await prisma.serviceCategory.findMany({ select: categorySelect, orderBy });
+  if (all.some((c) => c.label === label)) throw new HttpError(409, '已經有同名的大項');
   const sortOrder = (all[all.length - 1]?.sortOrder ?? 0) + 1;
+  return prisma.serviceCategory.create({ data: { label, sortOrder }, select: categorySelect });
+}
+
+export interface CategoryPatch {
+  label?: string;
+  isActive?: boolean;
+  move?: 'up' | 'down';
+}
+
+export async function updateCategory(id: number, patch: CategoryPatch): Promise<ServiceCategory> {
+  const catalog = await loadCatalog();
+  const category = catalog.categories.find((c) => c.id === id);
+  if (!category) throw new HttpError(404, '找不到這個大項');
+  const data: { label?: string; isActive?: boolean } = {};
+
+  if (patch.label !== undefined) {
+    const label = cleanLabel(patch.label);
+    if (catalog.categories.some((c) => c.id !== id && c.label === label)) throw new HttpError(409, '已經有同名的大項');
+    data.label = label;
+  }
+  if (patch.isActive !== undefined) {
+    if (!patch.isActive && category.isActive) {
+      const after: Catalog = { ...catalog, categories: catalog.categories.map((c) => (c.id === id ? { ...c, isActive: false } : c)) };
+      assertStillSelectable(catalog, after);
+    }
+    data.isActive = patch.isActive;
+  }
+  if (patch.move) {
+    const reordered = moved(catalog.categories, id, patch.move);
+    if (reordered) {
+      await prisma.$transaction(reordered.map((c, i) => prisma.serviceCategory.update({ where: { id: c.id }, data: { sortOrder: i + 1 } })));
+    }
+  }
+  if (Object.keys(data).length > 0) return prisma.serviceCategory.update({ where: { id }, data, select: categorySelect });
+  return (await prisma.serviceCategory.findUnique({ where: { id }, select: categorySelect })) ?? category;
+}
+
+// ---- 細項（一定屬於某個大項） ----
+
+export async function createService(rawLabel: string, categoryId: number): Promise<ServiceItem> {
+  const label = cleanLabel(rawLabel);
+  const category = await prisma.serviceCategory.findUnique({ where: { id: categoryId }, select: categorySelect });
+  if (!category) throw new HttpError(404, '找不到這個大項');
+  const siblings = await prisma.service.findMany({ where: { categoryId }, select: serviceSelect, orderBy });
+  if (siblings.some((s) => s.label === label)) throw new HttpError(409, '這個大項底下已經有同名的細項');
+  const sortOrder = (siblings[siblings.length - 1]?.sortOrder ?? 0) + 1;
   for (let attempt = 0; attempt < 5; attempt++) {
-    const code = `${r.prefix}_${randomBytes(4).toString('hex')}`;
     try {
-      return await r.create({ code, label, sortOrder });
+      return await prisma.service.create({ data: { code: newCode('s'), label, sortOrder, categoryId }, select: serviceSelect });
     } catch (e) {
       if (!isUniqueViolation(e)) throw e;
     }
@@ -80,40 +140,114 @@ export async function createCatalogItem(kind: CatalogKind, rawLabel: string): Pr
   throw new Error('無法產生唯一的代碼');
 }
 
-export interface CatalogPatch {
+export interface ServicePatch {
+  label?: string;
+  isActive?: boolean;
+  move?: 'up' | 'down';
+  /** 搬到另一個大項（會排在該大項最後） */
+  categoryId?: number;
+}
+
+export async function updateService(id: number, patch: ServicePatch): Promise<ServiceItem> {
+  const catalog = await loadCatalog();
+  const item = catalog.services.find((s) => s.id === id);
+  // 改版前的舊項目（沒有大項）只供歷史預約顯示，不開放編輯
+  if (!item || item.categoryId === null) throw new HttpError(404, '找不到這個細項');
+  const data: { label?: string; isActive?: boolean; categoryId?: number; sortOrder?: number } = {};
+  let targetCategoryId = item.categoryId;
+
+  if (patch.categoryId !== undefined && patch.categoryId !== item.categoryId) {
+    if (!catalog.categories.some((c) => c.id === patch.categoryId)) throw new HttpError(404, '找不到要搬去的大項');
+    targetCategoryId = patch.categoryId;
+    const siblings = catalog.services.filter((s) => s.categoryId === patch.categoryId);
+    data.categoryId = patch.categoryId;
+    data.sortOrder = (siblings[siblings.length - 1]?.sortOrder ?? 0) + 1;
+  }
+  if (patch.label !== undefined) {
+    const label = cleanLabel(patch.label);
+    if (catalog.services.some((s) => s.id !== id && s.categoryId === targetCategoryId && s.label === label)) {
+      throw new HttpError(409, '這個大項底下已經有同名的細項');
+    }
+    data.label = label;
+  }
+  if (patch.isActive !== undefined) {
+    if (!patch.isActive && item.isActive) {
+      const after: Catalog = { ...catalog, services: catalog.services.map((s) => (s.id === id ? { ...s, isActive: false } : s)) };
+      assertStillSelectable(catalog, after);
+    }
+    data.isActive = patch.isActive;
+  }
+  if (patch.move) {
+    const siblings = catalog.services.filter((s) => s.categoryId === item.categoryId);
+    const reordered = moved(siblings, id, patch.move);
+    if (reordered) {
+      await prisma.$transaction(reordered.map((s, i) => prisma.service.update({ where: { id: s.id }, data: { sortOrder: i + 1 } })));
+    }
+  }
+  if (Object.keys(data).length > 0) return prisma.service.update({ where: { id }, data, select: serviceSelect });
+  return (await prisma.service.findUnique({ where: { id }, select: serviceSelect })) ?? item;
+}
+
+// ---- 設計師 ----
+
+export async function createDesigner(rawLabel: string): Promise<CatalogItem> {
+  const label = cleanLabel(rawLabel);
+  const all = await prisma.designer.findMany({ select: itemSelect, orderBy });
+  if (all.some((d) => d.label === label)) throw new HttpError(409, '已經有同名的設計師');
+  const sortOrder = (all[all.length - 1]?.sortOrder ?? 0) + 1;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      return await prisma.designer.create({ data: { code: newCode('d'), label, sortOrder }, select: itemSelect });
+    } catch (e) {
+      if (!isUniqueViolation(e)) throw e;
+    }
+  }
+  throw new Error('無法產生唯一的代碼');
+}
+
+export interface DesignerPatch {
   label?: string;
   isActive?: boolean;
   move?: 'up' | 'down';
 }
 
-export async function updateCatalogItem(kind: CatalogKind, id: number, patch: CatalogPatch): Promise<CatalogItem> {
-  const r = repo(kind);
-  const item = await r.findById(id);
-  if (!item) throw new HttpError(404, `找不到這個${KIND_ZH[kind]}`);
-  const all = await r.findMany();
+export async function updateDesigner(id: number, patch: DesignerPatch): Promise<CatalogItem> {
+  const all = await prisma.designer.findMany({ select: itemSelect, orderBy });
+  const item = all.find((d) => d.id === id);
+  if (!item) throw new HttpError(404, '找不到這位設計師');
   const data: { label?: string; isActive?: boolean } = {};
 
   if (patch.label !== undefined) {
     const label = cleanLabel(patch.label);
-    if (all.some((x) => x.id !== id && x.label === label)) throw new HttpError(409, `已經有同名的${KIND_ZH[kind]}`);
+    if (all.some((d) => d.id !== id && d.label === label)) throw new HttpError(409, '已經有同名的設計師');
     data.label = label;
   }
   if (patch.isActive !== undefined) {
-    if (!patch.isActive && item.isActive && activeItems(all).length <= 1) {
-      throw new HttpError(409, kind === 'service' ? '至少要保留一個可選的服務項目' : '至少要保留一位可選的設計師');
-    }
+    if (!patch.isActive && item.isActive && activeItems(all).length <= 1) throw new HttpError(409, '至少要保留一位可選的設計師');
     data.isActive = patch.isActive;
   }
   if (patch.move) {
-    const idx = all.findIndex((x) => x.id === id);
-    const j = patch.move === 'up' ? idx - 1 : idx + 1;
-    if (j >= 0 && j < all.length) {
-      const reordered = [...all];
-      [reordered[idx], reordered[j]] = [reordered[j], reordered[idx]];
-      // 整組重新編號，避免歷史資料的 sortOrder 重複
-      await prisma.$transaction(reordered.map((x, i) => r.update(x.id, { sortOrder: i + 1 })));
+    const reordered = moved(all, id, patch.move);
+    if (reordered) {
+      await prisma.$transaction(reordered.map((d, i) => prisma.designer.update({ where: { id: d.id }, data: { sortOrder: i + 1 } })));
     }
   }
-  if (Object.keys(data).length > 0) return r.update(id, data);
-  return (await r.findById(id)) ?? item;
+  if (Object.keys(data).length > 0) return prisma.designer.update({ where: { id }, data, select: itemSelect });
+  return (await prisma.designer.findUnique({ where: { id }, select: itemSelect })) ?? item;
+}
+
+// ---- 給 API route 用的統一入口 ----
+
+export type CatalogPatch = ServicePatch & DesignerPatch;
+
+export async function createCatalogItem(kind: CatalogKind, label: string, categoryId?: number): Promise<CatalogItem> {
+  if (kind === 'service') {
+    if (categoryId === undefined) throw new HttpError(400, '請選擇細項所屬的大項');
+    return createService(label, categoryId);
+  }
+  return createDesigner(label);
+}
+
+export async function updateCatalogItem(kind: CatalogKind, id: number, patch: CatalogPatch): Promise<CatalogItem> {
+  return kind === 'service' ? updateService(id, patch) : updateDesigner(id, patch);
 }

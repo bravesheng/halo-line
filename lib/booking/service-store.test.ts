@@ -7,6 +7,7 @@ const webPushMock = vi.fn(async () => ({ sent: 1, failed: 0, removed: 0 }));
 vi.mock('@/lib/push/web-push', () => ({ sendToStaff: webPushMock, sendToUser: webPushMock, isWebPushConfigured: () => true }));
 
 const { prisma } = await import('@/lib/db');
+const { ensureTestCatalog } = await import('@/lib/booking/test-catalog');
 const { addDays, todayYmd } = await import('@/lib/booking/dates');
 const { createBookingByStore } = await import('@/lib/booking/service');
 const { searchCustomers } = await import('@/lib/admin/customers');
@@ -29,9 +30,7 @@ const input = {
 };
 
 async function cleanup() {
-  // 後台設定頁或其他測試可能停用了初始的設計師／服務，先還原，測試才不會互相影響
-  await prisma.designer.updateMany({ where: { code: { in: ['gavin', 'yoco'] } }, data: { isActive: true } });
-  await prisma.service.updateMany({ where: { code: { in: ['wash', 'cut', 'color'] } }, data: { isActive: true } });
+  await ensureTestCatalog();
   await prisma.booking.deleteMany({ where: { lineUserId: { in: IDS } } });
   await prisma.customer.deleteMany({ where: { lineUserId: { in: IDS } } });
 }

@@ -1,7 +1,7 @@
 import { SERVICE_TARGETS, STORE } from '@/config/salon';
 import { loadCatalog } from '@/lib/admin/catalog';
 import { availableDates } from '@/lib/booking/dates';
-import { activeItems } from '@/lib/catalog';
+import { activeItems, serviceGroups } from '@/lib/catalog';
 import { OPEN_STATUSES } from '@/lib/booking/service';
 import { ALL_SLOTS } from '@/lib/booking/slots';
 import { prisma } from '@/lib/db';
@@ -21,9 +21,12 @@ export async function GET(req: Request) {
       }),
       loadCatalog(),
     ]);
+    // 只列有可選細項的大項；services 是攤平後的清單，表單拿來查名稱
+    const groups = serviceGroups(catalog).filter((g) => g.services.length > 0);
     return Response.json({
       store: { name: STORE.name, phones: STORE.phones, hoursText: STORE.hoursText },
-      services: activeItems(catalog.services).map(({ code, label }) => ({ code, label })),
+      serviceGroups: groups.map((g) => ({ label: g.category.label, services: g.services.map(({ code, label }) => ({ code, label })) })),
+      services: groups.flatMap((g) => g.services).map(({ code, label }) => ({ code, label })),
       designers: activeItems(catalog.designers).map(({ code, label }) => ({ code, label })),
       serviceTargets: SERVICE_TARGETS,
       dates: availableDates(),

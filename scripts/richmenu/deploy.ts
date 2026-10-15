@@ -1,5 +1,7 @@
 /**
  * 建立／更新官方帳號的 Rich Menu（三格：線上預約、我的預約、店家資訊）。
+ * 三格都是送出一句文字訊息，由 Webhook 回覆對應卡片：
+ * 「線上預約」送「預約」→ M1 入口卡片（有「立即預約」與「撥打電話」按鈕），不直接開網頁。
  *
  *   npx tsx scripts/richmenu/deploy.ts            # 使用 .env.local（開發用帳號）
  *   LINE_CHANNEL_ACCESS_TOKEN=... NEXT_PUBLIC_LIFF_ID_BOOK=... npx tsx scripts/richmenu/deploy.ts   # 正式帳號
@@ -32,7 +34,7 @@ const menu: messagingApi.RichMenuRequest = {
   areas: [
     {
       bounds: { x: 0, y: 0, width: 833, height: 843 },
-      action: { type: 'uri', label: '線上預約', uri: `https://liff.line.me/${liffId}` },
+      action: { type: 'message', label: '線上預約', text: '預約' },
     },
     {
       bounds: { x: 833, y: 0, width: 834, height: 843 },

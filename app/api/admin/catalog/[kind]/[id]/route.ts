@@ -3,7 +3,7 @@ import { requireCatalogEditor } from '@/lib/admin/session';
 import { HttpError, withErrorHandling } from '@/lib/http';
 import { parseKind } from '../../kind';
 
-/** 改名、停用／啟用、上移／下移（擁有者；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員） */
+/** 改名、停用／啟用、上移／下移、（細項）搬到別的大項（擁有者；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員） */
 export async function PATCH(req: Request, ctx: { params: Promise<{ kind: string; id: string }> }) {
   return withErrorHandling(async () => {
     await requireCatalogEditor(req);
@@ -25,6 +25,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ kind: string;
     if ('move' in body) {
       if (body.move !== 'up' && body.move !== 'down') throw new HttpError(400, 'move 需為 up 或 down');
       patch.move = body.move;
+    }
+    if ('categoryId' in body) {
+      if (kind !== 'service') throw new HttpError(400, '只有服務細項可以搬大項');
+      if (!Number.isInteger(body.categoryId) || (body.categoryId as number) <= 0) throw new HttpError(400, '大項編號錯誤');
+      patch.categoryId = body.categoryId as number;
     }
     if (Object.keys(patch).length === 0) throw new HttpError(400, '沒有要修改的欄位');
     return Response.json(await updateCatalogItem(kind, id, patch));

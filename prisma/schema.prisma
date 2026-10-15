@@ -156,16 +156,33 @@ model PushSubscription {
   @@map("push_subscriptions")
 }
 
-/// 服務項目：後台擁有者可新增、改名、排序、停用。code 固定不變，預約以 code 記錄，停用後舊預約仍能顯示名稱
-model Service {
-  id        Int      @id @default(autoincrement())
-  code      String   @unique
+/// 服務大項（分類）：後台可新增、改名、排序、停用；底下掛細項（Service）
+model ServiceCategory {
+  id        Int       @id @default(autoincrement())
   label     String
-  sortOrder Int      @map("sort_order")
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  sortOrder Int       @map("sort_order")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  services  Service[]
 
+  @@map("service_categories")
+}
+
+/// 服務細項：屬於某個大項。code 固定不變，預約以 code 記錄，停用後舊預約仍能顯示名稱。
+/// categoryId 為 null 的是改版前的舊項目，只用來顯示歷史預約的名稱，不在表單與後台列出
+model Service {
+  id         Int              @id @default(autoincrement())
+  code       String           @unique
+  label      String
+  sortOrder  Int              @map("sort_order")
+  isActive   Boolean          @default(true) @map("is_active")
+  categoryId Int?             @map("category_id")
+  category   ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  @@index([categoryId])
   @@map("services")
 }
 

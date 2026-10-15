@@ -10,6 +10,9 @@ import { formatSlotStarts, slotsOfPeriod } from '@/lib/booking/slots';
 
 export interface FormOptions {
   store: { name: string; phones: string[]; hoursText: string };
+  /** 依大項分組的可選細項（空的大項不會出現） */
+  serviceGroups: ReadonlyArray<{ label: string; services: ReadonlyArray<{ code: string; label: string }> }>;
+  /** 攤平後的細項清單，用來查名稱 */
   services: ReadonlyArray<{ code: string; label: string }>;
   designers: ReadonlyArray<{ code: string; label: string }>;
   serviceTargets: ReadonlyArray<{ code: string; label: string }>;
@@ -132,17 +135,27 @@ export function BookingForm({
       </h2>
 
       {step === 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {options.services.map((s) => (
-            <Chip
-              key={s.code}
-              active={values.services.includes(s.code)}
-              onClick={() => setValues((v) => ({ ...v, services: toggle(v.services, s.code) }))}
-            >
-              {s.label}
-            </Chip>
+        <div className="mt-4 space-y-5">
+          {options.serviceGroups.length === 0 && (
+            <Notice kind="info">目前沒有可線上預約的服務項目，請來電 {options.store.phones[0]} 預約。</Notice>
+          )}
+          {options.serviceGroups.map((g) => (
+            <div key={g.label}>
+              <p className="mb-2 text-sm font-medium text-gray-700">{g.label}</p>
+              <div className="flex flex-wrap gap-2">
+                {g.services.map((s) => (
+                  <Chip
+                    key={s.code}
+                    active={values.services.includes(s.code)}
+                    onClick={() => setValues((v) => ({ ...v, services: toggle(v.services, s.code) }))}
+                  >
+                    {s.label}
+                  </Chip>
+                ))}
+              </div>
+            </div>
           ))}
-          <p className="mt-2 w-full text-xs text-gray-700">可複選</p>
+          {options.serviceGroups.length > 0 && <p className="text-xs text-gray-700">可複選，也可以跨大項選</p>}
         </div>
       )}
 

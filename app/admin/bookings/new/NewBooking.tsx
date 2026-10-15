@@ -8,7 +8,7 @@ import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from 
 import { DESIGNER_ANY_LABEL, SERVICE_TARGETS } from '@/config/salon';
 import { formatDateZh, isClosedDay, isYmd, todayYmd } from '@/lib/booking/dates';
 import { ALL_SLOTS } from '@/lib/booking/slots';
-import { activeItems } from '@/lib/catalog';
+import { activeItems, serviceGroups } from '@/lib/catalog';
 
 interface Customer {
   lineUserId: string;
@@ -58,7 +58,8 @@ function Avatar({ url, size }: { url: string; size: string }) {
 /** 店家代客建立預約：先挑顧客（只能選已加好友者），再填服務與時間，建立後直接成立為已確認並通知顧客 */
 export function NewBooking() {
   const catalog = useCatalog();
-  const services = activeItems(catalog.services);
+  const groups = serviceGroups(catalog).filter((g) => g.services.length > 0);
+  const services = groups.flatMap((g) => g.services);
   const designers = activeItems(catalog.designers);
   const [q, setQ] = useState('');
   const [customers, setCustomers] = useState<Customer[] | null>(null);
@@ -278,13 +279,19 @@ export function NewBooking() {
         </Field>
         <div>
           <span className="text-sm font-medium text-gray-700">服務項目</span>
-          <div className="mt-1 flex flex-wrap gap-2">
-            {services.map((s) => (
-              <Chip key={s.code} active={form.services.includes(s.code)} onClick={() => toggleService(s.code)}>
-                {s.label}
-              </Chip>
-            ))}
-          </div>
+          {groups.length === 0 && <p className="mt-1 text-xs text-red-600">目前沒有可選的服務細項，請先到「設定」新增。</p>}
+          {groups.map((g) => (
+            <div key={g.category.id} className="mt-2">
+              <p className="mb-1 text-xs text-gray-700">{g.category.label}</p>
+              <div className="flex flex-wrap gap-2">
+                {g.services.map((s) => (
+                  <Chip key={s.code} active={form.services.includes(s.code)} onClick={() => toggleService(s.code)}>
+                    {s.label}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
         <Field label="設計師">
           <select className={inputClass} value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })}>

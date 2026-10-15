@@ -25,6 +25,7 @@
 | 2026-10-10 | Phase 1 以 iPhone 鏡像在正式環境真機驗收通過（#1001 從送出到確認）。後台人員改存資料庫：擁有者在「人員」頁把互動過的 LINE 帳號加為店員、設定是否收通知，不必改環境變數 |
 | 2026-10-10 | **Phase 1 完成（待部署驗收）**：LIFF 七步驟表單、`POST /api/liff/bookings`、M2／M3／M4／M6／M9 Flex 卡片、後台 LINE 登入與白名單、待處理／等顧客／近期／全部清單、確認／婉拒／取消；單元與資料庫整合測試 25 項通過 |
 | 2026-10-14 | 店家可在後台代客建立預約（只限已加好友的顧客，直接 `confirmed`，可不指定設計師）。服務項目與設計師改存資料庫，擁有者在後台「設定」頁維護。表單「服務對象」與「聯絡資料」合併為一步（共六步）；希望時段加「上午／下午時段皆可」，13:00 起算下午；後台「開始時間」改稱「預約時間」；提高淡色文字對比 |
+| 2026-10-15 | 服務改為「大項＋細項」：原本五項服務轉成大項、底下先空著，由店家在後台「設定」頁新增細項（細項一定屬於某個大項，可跨大項複選，卡片只顯示細項名稱）。Rich Menu「線上預約」改為送「預約」關鍵字回入口卡片，不直接開網頁 |
 | 2026-10-15 | M1 入口卡片加「今日臨時預約，請撥打電話預約」與「撥打電話」按鈕；02-8285-7626 已停用，所有卡片只顯示 0903-141-633 |
 | 2026-10-15 | 替代時段的顧客回覆期限改以分鐘計，預設 60 分鐘，後台可改（1 分鐘到 3 天）。逾期判定仍在後台讀取、顧客操作與每日排程時進行 |
 | 2026-10-15 | 表單「希望日期」與「希望時段」合併為一步（共五步）。服務對象選「家人」「朋友」時姓名電話不預填，且送出後不覆蓋顧客「上次填的姓名電話」（只有「本人」才更新） |
@@ -98,7 +99,7 @@
 | 官方帳號管理後台 > 回應設定 | Webhook：開；自動回應訊息：關；加入好友歡迎訊息：關（改由 Webhook 回）；聊天：開（讓店長可人工回覆非預約訊息） | 「聊天」與 Webhook 並用：第三方文件說 2022 年底起可以，官方無明文 → Phase 0 在開發用帳號實測 |
 | LINE Login channel | LIFF app「預約表單」：Endpoint = `https://<prod-domain>/liff/book`；Size = Full；Scopes = `profile`、`openid`、**`chat_message.write`**；加入好友選項 = normal，連結本官方帳號 | ✔ 已查證：`liff.sendMessages()` 需 `chat_message.write` 且使用者同意 |
 | LIFF app「店家後台」 | Endpoint = `https://<prod-domain>/admin`；Scopes = `profile`、`openid` | 店長從通知卡片一鍵進後台 |
-| Rich Menu | 由 `scripts/richmenu/deploy.ts` 以 Messaging API 建立並設為預設；三格：線上預約（開 LIFF）、我的預約、店家資訊 | 換正式帳號只需換 token 重跑 |
+| Rich Menu | 由 `scripts/richmenu/deploy.ts` 以 Messaging API 建立並設為預設；三格都是送文字訊息：線上預約（送「預約」→ M1 入口卡片，不直接開 LIFF）、我的預約、店家資訊 | 換正式帳號只需換 token 重跑 |
 | 開發用環境 | 另建一個免費官方帳號「哈囉沙龍 開發測試」＋ 對應 Messaging API channel ＋ 開發用 LIFF app（Endpoint 指向 ngrok 固定網域或 Vercel 的 `dev` 分支固定網址）；步驟見 `docs/line-setup.md` | LIFF Endpoint 必須是固定 HTTPS 網址，所以正式與開發要分開 |
 
 ---
@@ -212,7 +213,7 @@ stateDiagram-v2
 
 | 代號 | 觸發 | 傳送方式 | 內容 |
 |---|---|---|---|
-| M1 預約入口 | 關鍵字「預約」、Rich Menu | Reply（免費） | 店名／主視覺、營業時間一行、按鈕「立即預約」（URI → LIFF URL） |
+| M1 預約入口 | 關鍵字「預約」、Rich Menu「線上預約」 | Reply（免費） | 店名／主視覺、營業時間一行、「今日臨時預約，請撥打電話預約」、按鈕「立即預約」（URI → LIFF URL）與「撥打電話」（tel:） |
 | M2 預約摘要 | 收到「預約申請 #編號」 | Reply（免費） | 「預約申請 #1027」、狀態「待店家確認」、服務、設計師、希望日期、希望時段（連續時段合併顯示，如 10:30–12:30、15:00–18:30）、服務對象、姓名、電話、提示「店家確認後會再通知您」 |
 | M3 店長通知 | 新預約建立 | Push 店長（計次） | 同 M2 欄位 ＋ 按鈕「處理這筆預約」（URI → `https://liff.line.me/<adminLiffId>/bookings/1027`）、「撥打電話」（`tel:`，✔ 已查證可用） |
 | M4 預約成功 | 店長確認／顧客點選替代時段 | Push（計次）／Reply（免費） | 日期時間（含星期）、設計師、服務、店址＋地圖連結、注意事項 |
@@ -240,7 +241,7 @@ v=1&a=none&b=1027          # 都不方便
 
 | 步驟 | 欄位 | 類型 | 選項／規則 |
 |---|---|---|---|
-| 1 | 服務內容 | 複選 | 後台「設定」頁維護的服務項目（初始：洗髮、剪髮、染髮、護髮、頭皮護理）；至少 1 項 |
+| 1 | 服務內容 | 複選 | 依「大項」分組顯示「細項」（後台「設定」頁維護；初始五個大項：洗髮、剪髮、染髮、護髮、頭皮護理，底下細項由店家建立）；可跨大項複選，至少 1 項；沒有可選細項時提示來電預約 |
 | 2 | 設計師 | 單選 | 不指定 ＋ 後台維護的設計師（初始：Gavin、Yoco） |
 | 3 | 希望日期與時段 | 單選月曆＋複選 | 日期：明天起 3 週內（21 天），週三、週四公休不可選，只能選 1 天（API 也只接受 1 天）。時段：10:30、11:00、…、18:30，每半小時一段，共 17 段；提供「上午時段皆可」（13:00 前）、「下午時段皆可」（13:00 起）、「全選／清除」；至少 1 段 |
 | 4 | 服務對象與聯絡資料 | 單選＋文字 | 服務對象：本人、家人、朋友。顧客姓名與聯絡電話：選「本人」時預填上次填的姓名電話（沒有就用 LINE 顯示名稱）；選「家人」「朋友」時留空由顧客填寫，送出後不覆蓋「上次填的資料」。電話為手機 `09` 開頭 10 碼。備註（選填，最多 200 字）：特殊需求，會顯示在摘要卡片與後台詳情的「顧客備註」 |
@@ -289,7 +290,7 @@ const ctx = liff.getContext();       // type === 'utou' 才能 sendMessages
 | 新增預約 | 店家代客建立：從最近互動的顧客挑人（可用 LINE 名稱／姓名／電話搜尋，已封鎖者不可選），填服務、設計師、日期時間後直接成立為 `confirmed` 並 Push M4；不受「明天起三週內」與「同時 2 筆」限制 |
 | 近期預約 | `confirmed` 依日期排序，可切換設計師；用來核對排班與提醒狀態 |
 | 系統 | 本月訊息額度使用量（LINE quota API）、最近一次提醒排程結果 |
-| 設定 | 服務項目與設計師清單：新增、改名、上下移、停用／啟用（擁有者；`config/salon.ts` 的 `CATALOG_EDIT_BY_STAFF` 開啟時所有後台人員都可改，測試期間暫時開啟）。不提供刪除：停用的項目不再出現在表單與下拉，舊預約仍顯示原名稱 |
+| 設定 | 服務大項與細項：新增大項、在大項底下新增細項、改名、上下移、停用／啟用、把細項搬到別的大項；設計師：新增、改名、上下移、停用／啟用（擁有者；`config/salon.ts` 的 `CATALOG_EDIT_BY_STAFF` 開啟時所有後台人員都可改，測試期間暫時開啟）。不提供刪除：停用的項目不再出現在表單與下拉，舊預約仍顯示原名稱 |
 
 「確認」時的日期預設帶入顧客希望日期、時間下拉為 17 個半小時段（可改任意時間）、設計師預設帶入顧客指定者，「不指定」時由店長選。
 
@@ -297,7 +298,7 @@ const ctx = liff.getContext();       // type === 'utou' 才能 sendMessages
 
 ## 9. 資料模型（PostgreSQL）
 
-服務、設計師、時段來自設定檔，資料庫只存代碼；預約需求存成陣列快照。
+服務（大項 `service_categories`、細項 `services`）與設計師（`designers`）存資料庫，預約只存細項代碼；時段、公休來自設定檔；預約需求存成陣列快照。改版前的舊服務列停用且 `category_id` 為 null，只用來顯示歷史預約的名稱。
 
 ```
 customers          id, line_user_id (unique), display_name, picture_url,
@@ -369,9 +370,11 @@ export async function POST(req: Request) {
 | GET | `/api/admin/bookings/:id` | 詳情＋事件紀錄 |
 | POST | `/api/admin/bookings` | 店家代客建立預約：`{ lineUserId, customerName, phone, serviceTarget?, services, designer, date, startTime, note? }`，直接 `confirmed` → M4；`Idempotency-Key` 重送回同一筆 |
 | GET | `/api/admin/customers?q=` | 挑選顧客：最近互動的 50 位，可用 LINE 名稱／姓名／電話搜尋 |
-| GET | `/api/admin/catalog` | 服務項目與設計師清單（含停用），後台顯示名稱與設定頁共用 |
-| POST | `/api/admin/catalog/:kind` | 新增（`kind`＝`services`｜`designers`；只有擁有者）`{ label }` |
-| PATCH | `/api/admin/catalog/:kind/:id` | `{ label? , isActive?, move?: 'up'\|'down' }` 改名／停用／排序（只有擁有者）；至少保留一個可選項目 |
+| GET | `/api/admin/catalog` | 大項、細項（含停用與舊項目）與設計師清單，後台顯示名稱與設定頁共用 |
+| POST | `/api/admin/catalog/categories` | 新增大項 `{ label }` |
+| PATCH | `/api/admin/catalog/categories/:id` | 大項改名／停用／排序 `{ label?, isActive?, move? }`；停用後若沒有任何可選細項會被擋 |
+| POST | `/api/admin/catalog/:kind` | 新增（`kind`＝`services`｜`designers`）`{ label, categoryId? }`；細項必須帶 `categoryId` |
+| PATCH | `/api/admin/catalog/:kind/:id` | `{ label?, isActive?, move?: 'up'\|'down', categoryId? }` 改名／停用／排序／（細項）搬大項；至少保留一個可選細項、一位可選設計師 |
 | POST | `/api/admin/bookings/:id/confirm` | `{ date, start_time, designer }` → M4 |
 | POST | `/api/admin/bookings/:id/propose` | `{ options: [{date,start_time,designer}], expiresInMinutes }`（預設 60，1～4320）→ M5 |
 | POST | `/api/admin/bookings/:id/decline` | `{ reason }` → M6 |

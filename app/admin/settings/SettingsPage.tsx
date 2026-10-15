@@ -3,24 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminUser, useReloadCatalog } from '@/components/admin/AdminShell';
 import { Notice, inputClass } from '@/components/liff/ui';
-import type { Catalog, CatalogItem, CatalogKind } from '@/lib/catalog';
+import { selectableServices, serviceGroups, type Catalog, type CatalogItem, type ServiceItem } from '@/lib/catalog';
 
-const SECTIONS: Array<{ kind: CatalogKind; path: 'services' | 'designers'; key: keyof Catalog; title: string; hint: string }> = [
-  {
-    kind: 'service',
-    path: 'services',
-    key: 'services',
-    title: '服務項目',
-    hint: '顧客預約表單與後台的服務選項。停用後不再出現在表單，舊預約仍會顯示原名稱。',
-  },
-  {
-    kind: 'designer',
-    path: 'designers',
-    key: 'designers',
-    title: '設計師',
-    hint: '停用後顧客與店家都選不到；至少要保留一位。',
-  },
-];
+type EditTarget =
+  | { kind: 'category'; id: number; label: string }
+  | { kind: 'service'; id: number; label: string; categoryId: number }
+  | { kind: 'designer'; id: number; label: string };
 
 function SmallButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: string }) {
   return (
@@ -35,7 +23,38 @@ function SmallButton({ onClick, disabled, children }: { onClick: () => void; dis
   );
 }
 
-/** 服務項目與設計師清單維護：擁有者可改；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員都可改 */
+function AddRow({
+  placeholder,
+  value,
+  disabled,
+  onChange,
+  onAdd,
+}: {
+  placeholder: string;
+  value: string;
+  disabled: boolean;
+  onChange: (v: string) => void;
+  onAdd: () => void;
+}) {
+  return (
+    <div className="flex gap-2">
+      <input className={inputClass} placeholder={placeholder} value={value} maxLength={20} onChange={(e) => onChange(e.target.value)} />
+      <button
+        type="button"
+        disabled={disabled || !value.trim()}
+        className="shrink-0 rounded-lg bg-gray-900 px-4 text-sm text-white disabled:opacity-40"
+        onClick={onAdd}
+      >
+        新增
+      </button>
+    </div>
+  );
+}
+
+/**
+ * 服務（大項＋細項）與設計師清單維護。
+ * 擁有者可改；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員都可改。不提供刪除，停用即可。
+ */
 export function SettingsPage() {
   const me = useAdminUser();
   const reloadCatalog = useReloadCatalog();
@@ -44,8 +63,10 @@ export function SettingsPage() {
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<{ kind: CatalogKind; id: number; label: string } | null>(null);
-  const [newLabel, setNewLabel] = useState<Record<CatalogKind, string>>({ service: '', designer: '' });
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  const [newCategory, setNewCategory] = useState('');
+  const [newService, setNewService] = useState<Record<number, string>>({});
+  const [newDesigner, setNewDesigner] = useState('');
 
   const load = useCallback(async () => {
     const r = await fetch('/api/admin/catalog');
@@ -89,6 +110,115 @@ export function SettingsPage() {
   if (error && !data) return <Notice kind="error">{error}</Notice>;
   if (!data) return <p className="text-sm text-gray-700">載入中…</p>;
 
+  const groups = serviceGroups(data, { includeInactive: true });
+  const hasSelectable = selectableServices(data).length > 0;
+  const isEditing = (kind: EditTarget['kind'], id: number) => editing?.kind === kind && editing.id === id;
+
+  /** 共用的「改名中」列：輸入框＋（細項可選大項）＋儲存／取消 */
+  function renderEditRow(target: EditTarget, path: string, extra?: Record<string, unknown>) {
+    return (
+      <div className="flex w-full flex-wrap items-center gap-2">
+        <input
+          className={`${inputClass} min-w-0 flex-1`}
+          value={target.label}
+          maxLength={20}
+          autoFocus
+          onChange={(e) => setEditing({ ...target, label: e.target.value })}
+        />
+        {target.kind === 'service' && (
+          <select
+            className={`${inputClass} w-auto`}
+            value={target.categoryId}
+            onChange={(e) => setEditing({ ...target, categoryId: Number(e.target.value) })}
+          >
+            {data!.categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+                {c.isActive ? '' : '（已停用）'}
+              </option>
+            ))}
+          </select>
+        )}
+        <SmallButton
+          disabled={busy || !target.label.trim()}
+          onClick={() => {
+            void call('PATCH', path, { label: target.label, ...extra }, '已更新').then((ok) => ok && setEditing(null));
+          }}
+        >
+          儲存
+        </SmallButton>
+        <SmallButton onClick={() => setEditing(null)}>取消</SmallButton>
+      </div>
+    );
+  }
+
+  function renderControls(opts: { path: string; isActive: boolean; first: boolean; last: boolean; onRename: () => void }) {
+    return (
+      <div className="flex shrink-0 items-center gap-1">
+        <SmallButton disabled={busy || opts.first} onClick={() => void call('PATCH', opts.path, { move: 'up' }, '已調整順序')}>
+          ↑
+        </SmallButton>
+        <SmallButton disabled={busy || opts.last} onClick={() => void call('PATCH', opts.path, { move: 'down' }, '已調整順序')}>
+          ↓
+        </SmallButton>
+        <SmallButton disabled={busy} onClick={opts.onRename}>
+          改名
+        </SmallButton>
+        <SmallButton disabled={busy} onClick={() => void call('PATCH', opts.path, { isActive: !opts.isActive }, opts.isActive ? '已停用' : '已啟用')}>
+          {opts.isActive ? '停用' : '啟用'}
+        </SmallButton>
+      </div>
+    );
+  }
+
+  function renderService(s: ServiceItem, categoryId: number, i: number, count: number) {
+    const path = `/api/admin/catalog/services/${s.id}`;
+    return (
+      <li key={s.id} className="flex items-center gap-2 py-2 pl-3 pr-2">
+        {isEditing('service', s.id) && editing?.kind === 'service' ? (
+          renderEditRow(editing, path, editing.categoryId !== categoryId ? { categoryId: editing.categoryId } : undefined)
+        ) : (
+          <>
+            <span className={`min-w-0 flex-1 truncate ${s.isActive ? 'text-gray-900' : 'text-gray-500 line-through'}`}>{s.label}</span>
+            {!s.isActive && <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">已停用</span>}
+            {canEdit &&
+              renderControls({
+                path,
+                isActive: s.isActive,
+                first: i === 0,
+                last: i === count - 1,
+                onRename: () => setEditing({ kind: 'service', id: s.id, label: s.label, categoryId }),
+              })}
+          </>
+        )}
+      </li>
+    );
+  }
+
+  function renderDesigner(d: CatalogItem, i: number, count: number) {
+    const path = `/api/admin/catalog/designers/${d.id}`;
+    return (
+      <li key={d.id} className="flex items-center gap-2 px-3 py-2">
+        {isEditing('designer', d.id) && editing?.kind === 'designer' ? (
+          renderEditRow(editing, path)
+        ) : (
+          <>
+            <span className={`min-w-0 flex-1 truncate ${d.isActive ? 'text-gray-900' : 'text-gray-500 line-through'}`}>{d.label}</span>
+            {!d.isActive && <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">已停用</span>}
+            {canEdit &&
+              renderControls({
+                path,
+                isActive: d.isActive,
+                first: i === 0,
+                last: i === count - 1,
+                onRename: () => setEditing({ kind: 'designer', id: d.id, label: d.label }),
+              })}
+          </>
+        )}
+      </li>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-bold text-gray-900">設定</h1>
@@ -96,98 +226,95 @@ export function SettingsPage() {
       {error && <Notice kind="error">{error}</Notice>}
       {!canEdit && <Notice kind="info">只有擁有者可以修改服務項目與設計師。</Notice>}
 
-      {SECTIONS.map((sec) => {
-        const items: CatalogItem[] = data[sec.key];
-        return (
-          <section key={sec.kind} className="space-y-2">
-            <h2 className="text-sm font-semibold text-gray-800">{sec.title}</h2>
-            <p className="text-xs text-gray-700">{sec.hint}</p>
-            <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
-              {items.length === 0 && <li className="px-3 py-2 text-gray-700">還沒有資料</li>}
-              {items.map((it, i) => {
-                const isEditing = editing?.kind === sec.kind && editing.id === it.id;
-                const itemPath = `/api/admin/catalog/${sec.path}/${it.id}`;
-                return (
-                  <li key={it.id} className="flex items-center gap-2 px-3 py-2">
-                    {isEditing ? (
-                      <>
-                        <input
-                          className={inputClass}
-                          value={editing.label}
-                          maxLength={20}
-                          autoFocus
-                          onChange={(e) => setEditing({ ...editing, label: e.target.value })}
-                        />
-                        <SmallButton
-                          disabled={busy || !editing.label.trim()}
-                          onClick={() => {
-                            void call('PATCH', itemPath, { label: editing.label }, '已改名').then((ok) => ok && setEditing(null));
-                          }}
-                        >
-                          儲存
-                        </SmallButton>
-                        <SmallButton onClick={() => setEditing(null)}>取消</SmallButton>
-                      </>
-                    ) : (
-                      <>
-                        <span className={`min-w-0 flex-1 truncate ${it.isActive ? 'text-gray-900' : 'text-gray-700 line-through'}`}>
-                          {it.label}
-                        </span>
-                        {!it.isActive && <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">已停用</span>}
-                        {canEdit && (
-                          <div className="flex shrink-0 items-center gap-1">
-                            <SmallButton disabled={busy || i === 0} onClick={() => void call('PATCH', itemPath, { move: 'up' }, '已調整順序')}>
-                              ↑
-                            </SmallButton>
-                            <SmallButton
-                              disabled={busy || i === items.length - 1}
-                              onClick={() => void call('PATCH', itemPath, { move: 'down' }, '已調整順序')}
-                            >
-                              ↓
-                            </SmallButton>
-                            <SmallButton disabled={busy} onClick={() => setEditing({ kind: sec.kind, id: it.id, label: it.label })}>
-                              改名
-                            </SmallButton>
-                            <SmallButton
-                              disabled={busy}
-                              onClick={() => void call('PATCH', itemPath, { isActive: !it.isActive }, it.isActive ? '已停用' : '已啟用')}
-                            >
-                              {it.isActive ? '停用' : '啟用'}
-                            </SmallButton>
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            {canEdit && (
-              <div className="flex gap-2">
-                <input
-                  className={inputClass}
-                  placeholder={`新增${sec.title}名稱`}
-                  value={newLabel[sec.kind]}
-                  maxLength={20}
-                  onChange={(e) => setNewLabel({ ...newLabel, [sec.kind]: e.target.value })}
-                />
-                <button
-                  type="button"
-                  disabled={busy || !newLabel[sec.kind].trim()}
-                  className="shrink-0 rounded-lg bg-gray-900 px-4 text-sm text-white disabled:opacity-40"
-                  onClick={() => {
-                    void call('POST', `/api/admin/catalog/${sec.path}`, { label: newLabel[sec.kind] }, `已新增${sec.title}`).then(
-                      (ok) => ok && setNewLabel((n) => ({ ...n, [sec.kind]: '' })),
-                    );
-                  }}
-                >
-                  新增
-                </button>
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-800">服務項目</h2>
+          <p className="text-xs text-gray-700">
+            分成「大項」與底下的「細項」，顧客表單依大項分組顯示細項，可跨大項複選。停用後不再出現在表單，舊預約仍會顯示原名稱。
+          </p>
+        </div>
+        {!hasSelectable && <Notice kind="error">目前沒有任何可選的細項，顧客表單無法選服務。請在大項底下新增細項。</Notice>}
+
+        {groups.map((g, gi) => {
+          const cat = g.category;
+          const catPath = `/api/admin/catalog/categories/${cat.id}`;
+          return (
+            <div key={cat.id} className="rounded-xl border border-gray-200 bg-white">
+              <div className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-3 py-2 text-sm">
+                {isEditing('category', cat.id) && editing?.kind === 'category' ? (
+                  renderEditRow(editing, catPath)
+                ) : (
+                  <>
+                    <span className={`min-w-0 flex-1 truncate font-semibold ${cat.isActive ? 'text-gray-900' : 'text-gray-500 line-through'}`}>
+                      {cat.label}
+                    </span>
+                    {!cat.isActive && <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">已停用</span>}
+                    {canEdit &&
+                      renderControls({
+                        path: catPath,
+                        isActive: cat.isActive,
+                        first: gi === 0,
+                        last: gi === groups.length - 1,
+                        onRename: () => setEditing({ kind: 'category', id: cat.id, label: cat.label }),
+                      })}
+                  </>
+                )}
               </div>
-            )}
-          </section>
-        );
-      })}
+              <ul className="divide-y divide-gray-100 text-sm">
+                {g.services.length === 0 && <li className="px-3 py-2 text-gray-700">還沒有細項</li>}
+                {g.services.map((s, i) => renderService(s, cat.id, i, g.services.length))}
+              </ul>
+              {canEdit && (
+                <div className="border-t border-gray-100 p-2">
+                  <AddRow
+                    placeholder={`在「${cat.label}」新增細項，例如：基礎洗髮`}
+                    value={newService[cat.id] ?? ''}
+                    disabled={busy}
+                    onChange={(v) => setNewService({ ...newService, [cat.id]: v })}
+                    onAdd={() => {
+                      void call('POST', '/api/admin/catalog/services', { label: newService[cat.id] ?? '', categoryId: cat.id }, '已新增細項').then(
+                        (ok) => ok && setNewService((n) => ({ ...n, [cat.id]: '' })),
+                      );
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {canEdit && (
+          <AddRow
+            placeholder="新增大項，例如：洗髮"
+            value={newCategory}
+            disabled={busy}
+            onChange={setNewCategory}
+            onAdd={() => {
+              void call('POST', '/api/admin/catalog/categories', { label: newCategory }, '已新增大項').then((ok) => ok && setNewCategory(''));
+            }}
+          />
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-gray-800">設計師</h2>
+        <p className="text-xs text-gray-700">停用後顧客與店家都選不到；至少要保留一位。</p>
+        <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
+          {data.designers.length === 0 && <li className="px-3 py-2 text-gray-700">還沒有資料</li>}
+          {data.designers.map((d, i) => renderDesigner(d, i, data.designers.length))}
+        </ul>
+        {canEdit && (
+          <AddRow
+            placeholder="新增設計師名稱"
+            value={newDesigner}
+            disabled={busy}
+            onChange={setNewDesigner}
+            onAdd={() => {
+              void call('POST', '/api/admin/catalog/designers', { label: newDesigner }, '已新增設計師').then((ok) => ok && setNewDesigner(''));
+            }}
+          />
+        )}
+      </section>
     </div>
   );
 }

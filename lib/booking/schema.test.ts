@@ -18,7 +18,20 @@ describe('bookingInputSchema', () => {
     if (r.success) {
       expect(r.data.customerName).toBe('王小明');
       expect(r.data.phone).toBe('0912345678');
+      expect(r.data.customerNote).toBeUndefined();
     }
+  });
+
+  it('備註選填：去頭尾空白、最多 200 字', () => {
+    const ok = bookingInputSchema.safeParse({ ...valid, customerNote: '  想修瀏海就好 ' });
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.customerNote).toBe('想修瀏海就好');
+    const empty = bookingInputSchema.safeParse({ ...valid, customerNote: '   ' });
+    expect(empty.success).toBe(true);
+    if (empty.success) expect(empty.data.customerNote).toBe('');
+    const long = bookingInputSchema.safeParse({ ...valid, customerNote: 'x'.repeat(201) });
+    expect(long.success).toBe(false);
+    if (!long.success) expect(firstIssueMessage(long.error)).toBe('備註最多 200 字');
   });
 
   it('錯誤資料給出中文訊息', () => {

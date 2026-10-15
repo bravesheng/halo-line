@@ -59,6 +59,8 @@ model Booking {
   confirmedStartTime    String?       @map("confirmed_start_time")
   confirmedDesigner     String?       @map("confirmed_designer")
   storeNote             String?       @map("store_note")
+  /// 顧客在表單填的特殊需求（選填，最多 200 字）
+  customerNote          String?       @map("customer_note")
   declineReason         String?       @map("decline_reason")
   proposalExpiresAt     DateTime?     @map("proposal_expires_at")
   reminderSentAt        DateTime?     @map("reminder_sent_at")

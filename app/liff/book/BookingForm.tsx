@@ -27,6 +27,8 @@ export interface FormValues {
   serviceTarget: string;
   customerName: string;
   phone: string;
+  /** 特殊需求，選填 */
+  customerNote: string;
 }
 
 const STEPS = ['服務內容', '設計師', '希望日期', '希望時段', '服務對象與聯絡資料', '確認'] as const;
@@ -55,6 +57,7 @@ export function BookingForm({
     serviceTarget: 'self',
     customerName: options.profile.lastName || options.profile.displayName || '',
     phone: options.profile.lastPhone || '',
+    customerNote: '',
   });
   const [agreed, setAgreed] = useState(false);
 
@@ -224,6 +227,16 @@ export function BookingForm({
               onChange={(e) => setValues((v) => ({ ...v, phone: e.target.value }))}
             />
           </Field>
+          <Field label="備註（選填）" hint={`特殊需求或想先讓店家知道的事，最多 200 字（${values.customerNote.length}/200）`}>
+            <textarea
+              className={inputClass}
+              rows={3}
+              maxLength={200}
+              placeholder="例如：想修瀏海就好、頭皮較敏感、可能會晚 5 分鐘到"
+              value={values.customerNote}
+              onChange={(e) => setValues((v) => ({ ...v, customerNote: e.target.value }))}
+            />
+          </Field>
         </div>
       )}
 
@@ -238,6 +251,7 @@ export function BookingForm({
               ['服務對象', labelOf(options.serviceTargets, values.serviceTarget)],
               ['顧客姓名', values.customerName],
               ['聯絡電話', values.phone],
+              ...(values.customerNote.trim() ? [['備註', values.customerNote.trim()]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex gap-3 px-3 py-2">
                 <dt className="w-20 shrink-0 text-gray-700">{k}</dt>

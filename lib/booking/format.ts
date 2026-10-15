@@ -25,11 +25,12 @@ export interface BookingSummaryInput {
   serviceTarget: string;
   customerName: string;
   phone: string;
+  customerNote?: string | null;
 }
 
 /** 摘要欄位，供文字訊息與 Flex 卡片共用 */
 export function bookingSummaryRows(b: BookingSummaryInput, catalog: Catalog): Array<[string, string]> {
-  return [
+  const rows: Array<[string, string]> = [
     ['服務', serviceLabels(b.services, catalog)],
     ['設計師', designerLabel(b.designer, catalog)],
     ['希望日期', formatDateListZh(b.preferredDates)],
@@ -38,6 +39,8 @@ export function bookingSummaryRows(b: BookingSummaryInput, catalog: Catalog): Ar
     ['顧客姓名', b.customerName],
     ['聯絡電話', b.phone],
   ];
+  if (b.customerNote) rows.push(['備註', b.customerNote]);
+  return rows;
 }
 
 export function bookingSummaryText(b: BookingSummaryInput, catalog: Catalog): string {

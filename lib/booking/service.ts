@@ -91,6 +91,7 @@ export async function createBooking(
         designer: input.designer,
         preferredDates: dates,
         preferredSlots: slots,
+        customerNote: input.customerNote || null,
         events: { create: { actor: 'customer', actorId: user.userId, action: 'submitted' } },
       },
     });

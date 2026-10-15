@@ -39,6 +39,8 @@ export const bookingInputSchema = z.object({
   serviceTarget: z.enum(SERVICE_TARGET_CODES, { error: '請選擇服務對象' }),
   customerName: customerNameSchema,
   phone: phoneSchema,
+  /** 顧客的特殊需求，選填 */
+  customerNote: z.string().trim().max(200, '備註最多 200 字').optional(),
 });
 
 export type BookingInput = z.infer<typeof bookingInputSchema>;

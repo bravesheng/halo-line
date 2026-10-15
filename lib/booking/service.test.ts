@@ -20,6 +20,7 @@ const input = {
   serviceTarget: 'self' as const,
   customerName: '王小明',
   phone: '0912345678',
+  customerNote: '想修瀏海就好',
 };
 
 async function cleanup() {
@@ -45,6 +46,7 @@ describe('booking service (整合測試，使用本機資料庫)', () => {
     expect(a.booking.preferredDates).toEqual([dates[0], dates[1]]);
     expect(a.booking.preferredSlots).toEqual(['10:30', '11:00', '15:00']);
     expect(a.booking.status).toBe('submitted');
+    expect(a.booking.customerNote).toBe('想修瀏海就好');
 
     const b = await service.createBooking(USER, input, 'key-aaaaaaaa');
     expect(b.created).toBe(false);

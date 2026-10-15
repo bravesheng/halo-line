@@ -27,13 +27,14 @@ export interface BookingLike {
   confirmedStartTime: string | null;
   confirmedDesigner: string | null;
   storeNote: string | null;
+  customerNote?: string | null;
   declineReason: string | null;
   createdAt: string;
   customer?: { displayName: string | null };
 }
 
 export function requestRows(b: BookingLike, catalog: Catalog): Array<[string, string]> {
-  return [
+  const rows: Array<[string, string]> = [
     ['服務', serviceLabels(b.services, catalog)],
     ['設計師', designerLabel(b.designer, catalog)],
     ['希望日期', formatDateListZh(b.preferredDates, 21)],
@@ -42,6 +43,8 @@ export function requestRows(b: BookingLike, catalog: Catalog): Array<[string, st
     ['顧客姓名', b.customerName + (b.customer?.displayName ? `（LINE：${b.customer.displayName}）` : '')],
     ['聯絡電話', b.phone],
   ];
+  if (b.customerNote) rows.push(['顧客備註', b.customerNote]);
+  return rows;
 }
 
 export function confirmedText(b: BookingLike, catalog: Catalog): string {

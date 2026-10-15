@@ -1,4 +1,4 @@
-import { updateCatalogItem, type CatalogPatch } from '@/lib/admin/catalog';
+import { deleteCatalogItem, updateCatalogItem, type CatalogPatch } from '@/lib/admin/catalog';
 import { requireCatalogEditor } from '@/lib/admin/session';
 import { HttpError, withErrorHandling } from '@/lib/http';
 import { parseKind } from '../../kind';
@@ -33,5 +33,18 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ kind: string;
     }
     if (Object.keys(patch).length === 0) throw new HttpError(400, '沒有要修改的欄位');
     return Response.json(await updateCatalogItem(kind, id, patch));
+  });
+}
+
+/** 刪除細項／設計師：只有沒被任何預約用過的才能刪，否則回 409 請改用停用 */
+export async function DELETE(req: Request, ctx: { params: Promise<{ kind: string; id: string }> }) {
+  return withErrorHandling(async () => {
+    await requireCatalogEditor(req);
+    const params = await ctx.params;
+    const kind = parseKind(params.kind);
+    const id = Number(params.id);
+    if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, '項目編號錯誤');
+    await deleteCatalogItem(kind, id);
+    return Response.json({ ok: true });
   });
 }

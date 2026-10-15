@@ -89,11 +89,15 @@ export function SettingsPage() {
   }, [load]);
 
   /** 呼叫後重新讀取清單，並更新其他頁面用的名稱 */
-  async function call(method: 'POST' | 'PATCH', path: string, body: unknown, done: string): Promise<boolean> {
+  async function call(method: 'POST' | 'PATCH' | 'DELETE', path: string, body: unknown, done: string): Promise<boolean> {
     setBusy(true);
     setError('');
     try {
-      const r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch(path, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `操作失敗 (${r.status})`);
       setToast(done);
       await load();
@@ -152,7 +156,7 @@ export function SettingsPage() {
     );
   }
 
-  function renderControls(opts: { path: string; isActive: boolean; first: boolean; last: boolean; onRename: () => void }) {
+  function renderControls(opts: { path: string; label: string; isActive: boolean; first: boolean; last: boolean; onRename: () => void }) {
     return (
       <div className="flex shrink-0 items-center gap-1">
         <SmallButton disabled={busy || opts.first} onClick={() => void call('PATCH', opts.path, { move: 'up' }, '已調整順序')}>
@@ -166,6 +170,16 @@ export function SettingsPage() {
         </SmallButton>
         <SmallButton disabled={busy} onClick={() => void call('PATCH', opts.path, { isActive: !opts.isActive }, opts.isActive ? '已停用' : '已啟用')}>
           {opts.isActive ? '停用' : '啟用'}
+        </SmallButton>
+        <SmallButton
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm(`確定要刪除「${opts.label}」嗎？刪除後無法復原。\n（已被預約用過的項目無法刪除，請改用停用）`)) {
+              void call('DELETE', opts.path, undefined, '已刪除');
+            }
+          }}
+        >
+          刪除
         </SmallButton>
       </div>
     );
@@ -184,6 +198,7 @@ export function SettingsPage() {
             {canEdit &&
               renderControls({
                 path,
+                label: s.label,
                 isActive: s.isActive,
                 first: i === 0,
                 last: i === count - 1,
@@ -208,6 +223,7 @@ export function SettingsPage() {
             {canEdit &&
               renderControls({
                 path,
+                label: d.label,
                 isActive: d.isActive,
                 first: i === 0,
                 last: i === count - 1,
@@ -230,7 +246,7 @@ export function SettingsPage() {
         <div>
           <h2 className="text-sm font-semibold text-gray-800">服務項目</h2>
           <p className="text-xs text-gray-700">
-            分成「大項」與底下的「細項」，顧客表單依大項分組顯示細項，可跨大項複選。停用後不再出現在表單，舊預約仍會顯示原名稱。
+            分成「大項」與底下的「細項」，顧客表單依大項分組顯示細項，可跨大項複選。停用後不再出現在表單，舊預約仍會顯示原名稱；沒被預約用過的項目可以直接刪除。
           </p>
         </div>
         {!hasSelectable && <Notice kind="error">目前沒有任何可選的細項，顧客表單無法選服務。請在大項底下新增細項。</Notice>}
@@ -252,6 +268,7 @@ export function SettingsPage() {
                     {canEdit &&
                       renderControls({
                         path: catPath,
+                        label: cat.label,
                         isActive: cat.isActive,
                         first: gi === 0,
                         last: gi === groups.length - 1,
@@ -298,7 +315,7 @@ export function SettingsPage() {
 
       <section className="space-y-2">
         <h2 className="text-sm font-semibold text-gray-800">設計師</h2>
-        <p className="text-xs text-gray-700">停用後顧客與店家都選不到；至少要保留一位。</p>
+        <p className="text-xs text-gray-700">停用後顧客與店家都選不到；至少要保留一位。沒被預約指定過的設計師可以直接刪除。</p>
         <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
           {data.designers.length === 0 && <li className="px-3 py-2 text-gray-700">還沒有資料</li>}
           {data.designers.map((d, i) => renderDesigner(d, i, data.designers.length))}

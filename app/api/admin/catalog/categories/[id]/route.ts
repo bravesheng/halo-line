@@ -1,4 +1,4 @@
-import { updateCategory, type CategoryPatch } from '@/lib/admin/catalog';
+import { deleteCategory, updateCategory, type CategoryPatch } from '@/lib/admin/catalog';
 import { requireCatalogEditor } from '@/lib/admin/session';
 import { HttpError, withErrorHandling } from '@/lib/http';
 
@@ -25,5 +25,16 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     }
     if (Object.keys(patch).length === 0) throw new HttpError(400, '沒有要修改的欄位');
     return Response.json(await updateCategory(id, patch));
+  });
+}
+
+/** 刪除大項：底下不能還有細項 */
+export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  return withErrorHandling(async () => {
+    await requireCatalogEditor(req);
+    const id = Number((await ctx.params).id);
+    if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, '大項編號錯誤');
+    await deleteCategory(id);
+    return Response.json({ ok: true });
   });
 }

@@ -121,6 +121,15 @@ export async function updateCategory(id: number, patch: CategoryPatch): Promise<
   return (await prisma.serviceCategory.findUnique({ where: { id }, select: categorySelect })) ?? category;
 }
 
+/** 刪除大項：底下不能還有細項（含停用的） */
+export async function deleteCategory(id: number): Promise<void> {
+  const category = await prisma.serviceCategory.findUnique({ where: { id }, select: { id: true } });
+  if (!category) throw new HttpError(404, '找不到這個大項');
+  const count = await prisma.service.count({ where: { categoryId: id } });
+  if (count > 0) throw new HttpError(409, `這個大項底下還有 ${count} 個細項，請先刪除或搬走細項`);
+  await prisma.serviceCategory.delete({ where: { id } });
+}
+
 // ---- 細項（一定屬於某個大項） ----
 
 export async function createService(rawLabel: string, categoryId: number): Promise<ServiceItem> {
@@ -188,6 +197,18 @@ export async function updateService(id: number, patch: ServicePatch): Promise<Se
   return (await prisma.service.findUnique({ where: { id }, select: serviceSelect })) ?? item;
 }
 
+/** 刪除細項：只有沒被任何預約用過的才能刪，用過的請改用停用（舊預約要靠它顯示名稱） */
+export async function deleteService(id: number): Promise<void> {
+  const catalog = await loadCatalog();
+  const item = catalog.services.find((s) => s.id === id);
+  if (!item || item.categoryId === null) throw new HttpError(404, '找不到這個細項');
+  const used = await prisma.booking.count({ where: { services: { has: item.code } } });
+  if (used > 0) throw new HttpError(409, `已有 ${used} 筆預約用過「${item.label}」，無法刪除；請改用「停用」`);
+  const after: Catalog = { ...catalog, services: catalog.services.filter((s) => s.id !== id) };
+  assertStillSelectable(catalog, after);
+  await prisma.service.delete({ where: { id } });
+}
+
 // ---- 設計師 ----
 
 export async function createDesigner(rawLabel: string): Promise<CatalogItem> {
@@ -236,6 +257,22 @@ export async function updateDesigner(id: number, patch: DesignerPatch): Promise<
   return (await prisma.designer.findUnique({ where: { id }, select: itemSelect })) ?? item;
 }
 
+/** 刪除設計師：沒被任何預約（含替代時段）用過的才能刪 */
+export async function deleteDesigner(id: number): Promise<void> {
+  const all = await prisma.designer.findMany({ select: itemSelect, orderBy });
+  const item = all.find((d) => d.id === id);
+  if (!item) throw new HttpError(404, '找不到這位設計師');
+  const [inBookings, inProposals] = await Promise.all([
+    prisma.booking.count({ where: { OR: [{ designer: item.code }, { confirmedDesigner: item.code }] } }),
+    prisma.bookingProposal.count({ where: { designer: item.code } }),
+  ]);
+  if (inBookings + inProposals > 0) {
+    throw new HttpError(409, `已有 ${inBookings + inProposals} 筆預約指定過「${item.label}」，無法刪除；請改用「停用」`);
+  }
+  if (item.isActive && activeItems(all).length <= 1) throw new HttpError(409, '至少要保留一位可選的設計師');
+  await prisma.designer.delete({ where: { id } });
+}
+
 // ---- 給 API route 用的統一入口 ----
 
 export type CatalogPatch = ServicePatch & DesignerPatch;
@@ -250,4 +287,8 @@ export async function createCatalogItem(kind: CatalogKind, label: string, catego
 
 export async function updateCatalogItem(kind: CatalogKind, id: number, patch: CatalogPatch): Promise<CatalogItem> {
   return kind === 'service' ? updateService(id, patch) : updateDesigner(id, patch);
+}
+
+export async function deleteCatalogItem(kind: CatalogKind, id: number): Promise<void> {
+  return kind === 'service' ? deleteService(id) : deleteDesigner(id);
 }

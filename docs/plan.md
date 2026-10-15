@@ -25,6 +25,7 @@
 | 2026-10-10 | Phase 1 以 iPhone 鏡像在正式環境真機驗收通過（#1001 從送出到確認）。後台人員改存資料庫：擁有者在「人員」頁把互動過的 LINE 帳號加為店員、設定是否收通知，不必改環境變數 |
 | 2026-10-10 | **Phase 1 完成（待部署驗收）**：LIFF 七步驟表單、`POST /api/liff/bookings`、M2／M3／M4／M6／M9 Flex 卡片、後台 LINE 登入與白名單、待處理／等顧客／近期／全部清單、確認／婉拒／取消；單元與資料庫整合測試 25 項通過 |
 | 2026-10-14 | 店家可在後台代客建立預約（只限已加好友的顧客，直接 `confirmed`，可不指定設計師）。服務項目與設計師改存資料庫，擁有者在後台「設定」頁維護。表單「服務對象」與「聯絡資料」合併為一步（共六步）；希望時段加「上午／下午時段皆可」，13:00 起算下午；後台「開始時間」改稱「預約時間」；提高淡色文字對比 |
+| 2026-10-15 | 設定頁加「刪除」：大項要先清空細項；被預約用過的細項與設計師不能刪（只能停用），沒用過的可直接刪 |
 | 2026-10-15 | 服務改為「大項＋細項」：原本五項服務轉成大項、底下先空著，由店家在後台「設定」頁新增細項（細項一定屬於某個大項，可跨大項複選，卡片只顯示細項名稱）。Rich Menu「線上預約」改為送「預約」關鍵字回入口卡片，不直接開網頁 |
 | 2026-10-15 | M1 入口卡片加「今日臨時預約，請撥打電話預約」與「撥打電話」按鈕；02-8285-7626 已停用，所有卡片只顯示 0903-141-633 |
 | 2026-10-15 | 替代時段的顧客回覆期限改以分鐘計，預設 60 分鐘，後台可改（1 分鐘到 3 天）。逾期判定仍在後台讀取、顧客操作與每日排程時進行 |
@@ -290,7 +291,7 @@ const ctx = liff.getContext();       // type === 'utou' 才能 sendMessages
 | 新增預約 | 店家代客建立：從最近互動的顧客挑人（可用 LINE 名稱／姓名／電話搜尋，已封鎖者不可選），填服務、設計師、日期時間後直接成立為 `confirmed` 並 Push M4；不受「明天起三週內」與「同時 2 筆」限制 |
 | 近期預約 | `confirmed` 依日期排序，可切換設計師；用來核對排班與提醒狀態 |
 | 系統 | 本月訊息額度使用量（LINE quota API）、最近一次提醒排程結果 |
-| 設定 | 服務大項與細項：新增大項、在大項底下新增細項、改名、上下移、停用／啟用、把細項搬到別的大項；設計師：新增、改名、上下移、停用／啟用（擁有者；`config/salon.ts` 的 `CATALOG_EDIT_BY_STAFF` 開啟時所有後台人員都可改，測試期間暫時開啟）。不提供刪除：停用的項目不再出現在表單與下拉，舊預約仍顯示原名稱 |
+| 設定 | 服務大項與細項：新增大項、在大項底下新增細項、改名、上下移、停用／啟用、把細項搬到別的大項、刪除；設計師：新增、改名、上下移、停用／啟用、刪除（擁有者；`config/salon.ts` 的 `CATALOG_EDIT_BY_STAFF` 開啟時所有後台人員都可改，測試期間暫時開啟）。刪除限制：大項底下要先清空；被任何預約用過的細項／設計師不能刪，只能停用（舊預約要靠它顯示名稱） |
 
 「確認」時的日期預設帶入顧客希望日期、時間下拉為 17 個半小時段（可改任意時間）、設計師預設帶入顧客指定者，「不指定」時由店長選。
 
@@ -373,8 +374,10 @@ export async function POST(req: Request) {
 | GET | `/api/admin/catalog` | 大項、細項（含停用與舊項目）與設計師清單，後台顯示名稱與設定頁共用 |
 | POST | `/api/admin/catalog/categories` | 新增大項 `{ label }` |
 | PATCH | `/api/admin/catalog/categories/:id` | 大項改名／停用／排序 `{ label?, isActive?, move? }`；停用後若沒有任何可選細項會被擋 |
+| DELETE | `/api/admin/catalog/categories/:id` | 刪除大項；底下還有細項時回 409 |
 | POST | `/api/admin/catalog/:kind` | 新增（`kind`＝`services`｜`designers`）`{ label, categoryId? }`；細項必須帶 `categoryId` |
 | PATCH | `/api/admin/catalog/:kind/:id` | `{ label?, isActive?, move?: 'up'\|'down', categoryId? }` 改名／停用／排序／（細項）搬大項；至少保留一個可選細項、一位可選設計師 |
+| DELETE | `/api/admin/catalog/:kind/:id` | 刪除細項／設計師；被任何預約用過（細項：`services` 含其 code；設計師：`designer`／`confirmed_designer`／替代時段）時回 409，請改用停用 |
 | POST | `/api/admin/bookings/:id/confirm` | `{ date, start_time, designer }` → M4 |
 | POST | `/api/admin/bookings/:id/propose` | `{ options: [{date,start_time,designer}], expiresInMinutes }`（預設 60，1～4320）→ M5 |
 | POST | `/api/admin/bookings/:id/decline` | `{ reason }` → M6 |

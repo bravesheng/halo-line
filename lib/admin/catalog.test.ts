@@ -7,6 +7,9 @@ const {
   createCatalogItem,
   createCategory,
   createDesigner,
+  deleteCategory,
+  deleteDesigner,
+  deleteService,
   loadCatalog,
   updateCategory,
   updateDesigner,
@@ -21,7 +24,11 @@ const CAT = 'CAT測試大項';
 const ITEM = 'ITEM測試細項';
 const SEED_CATEGORIES = ['洗髮', '剪髮', '染髮', '護髮', '頭皮護理'];
 
+const DEL_USER = `U${'c'.repeat(32)}`;
+
 async function cleanup() {
+  await prisma.booking.deleteMany({ where: { lineUserId: DEL_USER } });
+  await prisma.customer.deleteMany({ where: { lineUserId: DEL_USER } });
   await prisma.service.deleteMany({ where: { label: { startsWith: ITEM } } });
   await prisma.serviceCategory.deleteMany({ where: { label: { startsWith: CAT } } });
   await prisma.designer.deleteMany({ where: { label: { startsWith: TAG } } });
@@ -117,6 +124,54 @@ describe('服務大項／細項與設計師清單（整合測試，使用本機�
     } finally {
       for (const c of others) await updateCategory(c.id, { isActive: true });
     }
+  });
+
+  it('刪除：沒被預約用過的才能刪；大項要先清空底下細項；舊項目不能刪', async () => {
+    const catalog = await loadCatalog();
+    const catB = catalog.categories.find((c) => c.label === `${CAT}B`)!;
+    const s1 = catalog.services.find((s) => s.label === `${ITEM}1改`)!; // 在 B
+    const s3 = catalog.services.find((s) => s.label === `${ITEM}1` && s.categoryId === catB.id)!;
+    const bob = await createDesigner(`${TAG} Bob`);
+
+    await expect(deleteCategory(catB.id)).rejects.toThrow(/還有 \d+ 個細項/);
+
+    // 一筆用到 s3 與 Bob 的預約 → 兩者都不能刪
+    const customer = await prisma.customer.create({ data: { lineUserId: DEL_USER, displayName: 'del-test' } });
+    const booking = await prisma.booking.create({
+      data: {
+        customerId: customer.id,
+        lineUserId: DEL_USER,
+        idempotencyKey: 'del-test',
+        customerName: '刪除測試',
+        phone: '0912345678',
+        serviceTarget: 'self',
+        services: [s3.code],
+        designer: bob.code,
+        preferredDates: ['2026-10-20'],
+        preferredSlots: ['10:30'],
+      },
+    });
+    await expect(deleteService(s3.id)).rejects.toThrow(/已有 1 筆預約用過/);
+    await expect(deleteDesigner(bob.id)).rejects.toThrow(/已有 1 筆預約指定過/);
+
+    // 沒用過的 s1 可以刪
+    await deleteService(s1.id);
+    expect((await loadCatalog()).services.some((s) => s.id === s1.id)).toBe(false);
+
+    // 預約刪掉後就能刪 s3、Bob，然後 B 底下空了也能刪
+    await prisma.booking.delete({ where: { id: booking.id } });
+    await prisma.customer.delete({ where: { id: customer.id } });
+    await deleteService(s3.id);
+    await deleteDesigner(bob.id);
+    await deleteCategory(catB.id);
+    const after = await loadCatalog();
+    expect(after.categories.some((c) => c.id === catB.id)).toBe(false);
+    expect(after.designers.some((d) => d.id === bob.id)).toBe(false);
+
+    // 改版前的舊項目不能刪、找不到的回 404
+    const legacy = after.services.find((s) => s.code === 'scalp')!;
+    await expect(deleteService(legacy.id)).rejects.toThrow(/找不到/);
+    await expect(deleteCategory(999999)).rejects.toThrow(/找不到/);
   });
 
   it('設計師：新增、改名、排序、至少保留一位可選', async () => {

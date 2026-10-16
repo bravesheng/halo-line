@@ -288,7 +288,7 @@ export function NewBooking() {
           {groups.length === 0 && <p className="mt-1 text-xs text-red-600">目前沒有可選的服務細項，請先到「設定」新增。</p>}
           {groups.map((g) => (
             <div key={g.category.id} className="mt-2">
-              <p className="mb-1 text-xs text-gray-700">{g.category.label}</p>
+              <p className="mb-1 border-l-4 border-rose-700 pl-2 text-sm font-bold leading-tight text-gray-900">{g.category.label}</p>
               <div className="flex flex-wrap gap-2">
                 {g.services.map((s) => (
                   <Chip key={s.code} active={form.services.includes(s.code)} onClick={() => toggleService(s.code)}>

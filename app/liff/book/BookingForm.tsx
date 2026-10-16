@@ -142,7 +142,7 @@ export function BookingForm({
           )}
           {options.serviceGroups.map((g) => (
             <div key={g.label}>
-              <p className="mb-2 text-sm font-medium text-gray-700">{g.label}</p>
+              <p className="mb-2 border-l-4 border-rose-700 pl-2 text-base font-bold leading-tight text-gray-900">{g.label}</p>
               <div className="flex flex-wrap gap-2">
                 {g.services.map((s) => (
                   <Chip

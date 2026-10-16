@@ -126,7 +126,7 @@ export function StaffPage() {
       {isOwner && (
         <section>
           <h2 className="mb-1 text-sm font-semibold text-gray-700">最近與官方帳號互動的帳號</h2>
-          <p className="mb-2 text-xs text-gray-700">請對方先把官方帳號加為好友或傳一則訊息，就會出現在這裡。</p>
+          <p className="mb-2 text-xs text-gray-700">請對方先把官方帳號加為好友，或傳一則訊息（貼圖也可以）給官方帳號，就會出現在這裡。</p>
           <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
             {data.recentCustomers.length === 0 && <li className="px-3 py-2 text-gray-700">還沒有資料</li>}
             {data.recentCustomers.map((c) => (

@@ -14,7 +14,7 @@ import {
   proposalExpiredPayload,
 } from '@/lib/push/payloads';
 import { sendToStaff } from '@/lib/push/web-push';
-import type { Booking, BookingStatus } from '@/lib/generated/prisma/client';
+import type { Booking, BookingStatus, Customer } from '@/lib/generated/prisma/client';
 import { HttpError } from '@/lib/http';
 import {
   buildConfirmedFlex,
@@ -103,6 +103,15 @@ export async function createBooking(
     }
     throw e;
   }
+}
+
+/** 顧客打開預約表單就建檔／更新 LINE 名稱與頭像，後台搜尋才找得到；是否為好友以 Webhook 的追蹤事件為準 */
+export async function rememberLiffUser(user: LiffIdentity): Promise<Customer> {
+  return prisma.customer.upsert({
+    where: { lineUserId: user.userId },
+    create: { lineUserId: user.userId, displayName: user.name, pictureUrl: user.picture },
+    update: { displayName: user.name ?? undefined, pictureUrl: user.picture ?? undefined },
+  });
 }
 
 /** 店家通知：Web Push 給所有人員已開啟通知的裝置 */

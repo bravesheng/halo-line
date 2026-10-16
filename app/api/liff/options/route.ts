@@ -2,7 +2,7 @@ import { SERVICE_TARGETS, STORE } from '@/config/salon';
 import { loadCatalog } from '@/lib/admin/catalog';
 import { availableDates } from '@/lib/booking/dates';
 import { activeItems, serviceGroups } from '@/lib/catalog';
-import { OPEN_STATUSES } from '@/lib/booking/service';
+import { OPEN_STATUSES, rememberLiffUser } from '@/lib/booking/service';
 import { ALL_SLOTS } from '@/lib/booking/slots';
 import { prisma } from '@/lib/db';
 import { withErrorHandling } from '@/lib/http';
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   return withErrorHandling(async () => {
     const user = await requireLiffUser(req);
     const [customer, openBookings, catalog] = await Promise.all([
-      prisma.customer.findUnique({ where: { lineUserId: user.userId } }),
+      rememberLiffUser(user),
       prisma.booking.findMany({
         where: { lineUserId: user.userId, status: { in: OPEN_STATUSES } },
         select: { id: true, status: true, createdAt: true },

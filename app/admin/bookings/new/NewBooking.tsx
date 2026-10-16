@@ -195,6 +195,7 @@ export function NewBooking() {
         <h1 className="text-xl font-bold text-gray-900">新增預約</h1>
         <p className="text-sm text-gray-700">
           先選顧客。只能為已加入官方帳號的顧客建立；建立後直接成立為「已確認」，並以 LINE 通知顧客。
+          找不到人時，請顧客傳一則訊息（貼圖也可以）給官方帳號，幾秒後就搜得到。
         </p>
         {error && <Notice kind="error">{error}</Notice>}
         <input
@@ -208,7 +209,7 @@ export function NewBooking() {
         {customers && (
           <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white text-sm">
             {customers.length === 0 && (
-              <li className="px-3 py-2 text-gray-700">{q.trim() ? '找不到符合的顧客' : '還沒有顧客資料；請顧客先把官方帳號加為好友'}</li>
+              <li className="px-3 py-2 text-gray-700">{q.trim() ? '找不到符合的顧客；請顧客傳一則訊息（貼圖也可以）給官方帳號，幾秒後再搜尋' : '還沒有顧客資料；請顧客先把官方帳號加為好友，或傳一則訊息給官方帳號'}</li>
             )}
             {customers.map((c) => (
               <li key={c.lineUserId}>

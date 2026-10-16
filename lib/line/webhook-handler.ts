@@ -101,6 +101,26 @@ async function onFollow(ev: webhook.FollowEvent): Promise<void> {
   );
 }
 
+/** 名稱多久向 LINE 重新查一次 */
+const PROFILE_REFRESH_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * 顧客有任何互動（訊息、貼圖、點卡片按鈕）就建檔並更新 LINE 名稱，
+ * 後台「新增預約」與「人員」頁才搜得到他。已有資料且一天內更新過就不再查 LINE。
+ * 只處理一對一聊天（source.type = user），群組內的發言者不一定是好友。
+ */
+export async function touchCustomer(ev: { source?: webhook.Source }): Promise<void> {
+  const source = ev.source;
+  if (!source || source.type !== 'user' || !source.userId) return;
+  const existing = await prisma.customer.findUnique({
+    where: { lineUserId: source.userId },
+    select: { displayName: true, isFollowing: true, updatedAt: true },
+  });
+  const fresh = existing && existing.displayName && existing.isFollowing && Date.now() - existing.updatedAt.getTime() < PROFILE_REFRESH_MS;
+  if (fresh) return;
+  await upsertCustomer(source.userId, true);
+}
+
 async function onUnfollow(ev: webhook.UnfollowEvent): Promise<void> {
   const userId = userIdOf(ev);
   if (!userId) return;
@@ -108,6 +128,7 @@ async function onUnfollow(ev: webhook.UnfollowEvent): Promise<void> {
 }
 
 async function onMessage(ev: webhook.MessageEvent): Promise<void> {
+  await touchCustomer(ev);
   if (ev.message.type !== 'text') return;
   const userId = userIdOf(ev);
   const replyToken = ev.replyToken;
@@ -176,6 +197,7 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 async function onPostback(ev: webhook.PostbackEvent): Promise<void> {
+  await touchCustomer(ev);
   const userId = userIdOf(ev);
   const replyToken = ev.replyToken;
   if (!userId || !replyToken) return;

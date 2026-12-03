@@ -4,21 +4,60 @@
 
 - 規劃書：[docs/plan.md](docs/plan.md)
 - LINE 後台設定步驟：[docs/line-setup.md](docs/line-setup.md)
+- 協作流程（分支、PR、migration、金鑰規範）：[CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## 技術棧
 
 Next.js 16（App Router）、TypeScript、Tailwind CSS、Prisma 7 + PostgreSQL（Prisma Postgres 或 Neon）、`@line/bot-sdk`、`@line/liff`，部署於 Vercel。
 
+> 這版 Next.js 與舊版有不相容的改動，寫程式前先看 `node_modules/next/dist/docs/` 的對應說明（見 [AGENTS.md](AGENTS.md)）。
+
 ## 本機開發
 
+需要：Node.js 22.13 以上的 22、24 LTS 或 26（CI 用 22；Vitest 不支援 23、25）、Docker（本機 PostgreSQL）；要在手機 LINE 裡實測時再加 [ngrok](https://ngrok.com/)。
+
+### 1. 只改程式、跑測試（不需要 LINE 帳號）
+
 ```bash
-cp .env.example .env.local        # 依 docs/line-setup.md 填入各項值
-docker compose up -d              # 本機 PostgreSQL
+cp .env.example .env.local        # 值先留空即可，測試會補假值
+docker compose up -d              # 本機 PostgreSQL（帳密 halo/halo，只在本機）
 npm install
-npm run db:migrate                # 建立資料表（第一次會詢問 migration 名稱）
-npm run dev
-ngrok http --url=xxx.ngrok-free.app 3000   # 另開終端機；網址填到 LINE 後台的 Webhook URL 與 LIFF Endpoint
+npm run db:deploy                 # 套用 prisma/migrations 建立資料表
+npm test                          # 有些測試會連本機資料庫，要先啟動上面的 docker
+npm run lint && npm run typecheck
 ```
+
+### 2. 在 LINE 裡實際操作
+
+每位開發者各自建立一套「開發用」官方帳號、Messaging API channel、LINE Login channel 與兩個 LIFF app（[docs/line-setup.md](docs/line-setup.md) 的 B～E；Provider 用自己的即可）。一個 channel 只能填一個 Webhook URL、一個 LIFF app 只能填一個 Endpoint，多人共用會互相覆蓋。
+
+```bash
+npm run dev
+ngrok http --url=xxx.ngrok-free.app 3000   # 另開終端機；網址填到自己 channel 的 Webhook URL 與 LIFF Endpoint
+```
+
+把自己 channel 的值填進 `.env.local`，`APP_BASE_URL` 填自己的 ngrok 網域，`ADMIN_LINE_USER_IDS` 填自己的 LINE userId（C2）就能登入後台。
+
+## 環境變數
+
+範本見 [.env.example](.env.example)，驗證邏輯在 [lib/env.ts](lib/env.ts)。本機放 `.env.local`，正式與預覽環境放在 Vercel 專案的 Environment Variables（由專案擁有者維護）。
+
+| 變數 | 用途 | 機密 |
+|---|---|---|
+| `LINE_CHANNEL_SECRET` | Webhook 簽章驗證 | ✅ |
+| `LINE_CHANNEL_ACCESS_TOKEN` | 呼叫 Messaging API（推播、回覆、Rich Menu） | ✅ |
+| `LINE_LOGIN_CHANNEL_ID` | 驗證 LIFF 的 ID Token | |
+| `NEXT_PUBLIC_LIFF_ID_BOOK`、`NEXT_PUBLIC_LIFF_ID_ADMIN` | 預約表單與後台的 LIFF ID | |
+| `ADMIN_LINE_USER_IDS` | 擁有者的 LINE userId（逗號分隔）；店員從後台「人員」頁加入 | |
+| `APP_BASE_URL` | 對外網址 | |
+| `DATABASE_URL`、`DIRECT_URL`（或 `POSTGRES_URL`） | PostgreSQL 連線字串；正式環境的含密碼 | ✅ |
+| `CRON_SECRET` | 保護 `/api/jobs/daily` | ✅ |
+| `SESSION_SECRET` | 後台 session cookie 簽章 | ✅ |
+| `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY`、`WEB_PUSH_SUBJECT` | Web Push 公鑰與聯絡方式 | |
+| `WEB_PUSH_PRIVATE_KEY` | Web Push 私鑰 | ✅ |
+| `DEV_LIFF_USER_ID` | 本機測試身分（見下方），只在非 production 生效 | |
+
+`NEXT_PUBLIC_` 開頭的值會打包進瀏覽器端程式，不可放機密。新增環境變數時要同時改 `.env.example`、`lib/env.ts` 與上表，並請擁有者到 Vercel 補上。
 
 ## 指令
 
@@ -29,8 +68,8 @@ ngrok http --url=xxx.ngrok-free.app 3000   # 另開終端機；網址填到 LINE
 | `npm test` | 單元測試（Vitest） |
 | `npm run typecheck` | TypeScript 檢查 |
 | `npm run lint` | ESLint |
-| `npm run db:migrate` | 開發用 migration（建立並套用） |
-| `npm run db:deploy` | 正式環境套用 migration |
+| `npm run db:migrate -- --name <名稱>` | 改了 `schema.prisma` 後建立並套用 migration（只對本機資料庫） |
+| `npm run db:deploy` | 套用既有 migration，不產生新的（本機初次建立資料表；Vercel 建置時也會跑） |
 | `npm run db:studio` | Prisma Studio |
 
 ## 專案結構
@@ -79,6 +118,16 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> npx tsx scripts/richmenu/deploy.ts
 - 金鑰：`npx web-push generate-vapid-keys`，填入 `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY`、`WEB_PUSH_PRIVATE_KEY`、`WEB_PUSH_SUBJECT`（mailto: 或 https 網址）。
 - 後台 `/admin/notify`：每台裝置各自「開啟通知」，可送測試通知；訂閱存在 `push_subscriptions`，送達失敗 404／410 會自動移除。
 - iPhone：用 Safari 開後台 → 分享 → 加入主畫面 → 從主畫面開啟再按「開啟通知」（LINE 內嵌瀏覽器不支援）。電腦用 Chrome／Edge 直接開啟即可。
+
+## 部署
+
+Vercel 專案連結這個 repo：
+
+- `main` 分支 → 正式環境（https://halo-line.vercel.app）。建置指令會先跑 `prisma migrate deploy`，**合併進 `main` 就會把新的 migration 套用到正式資料庫**。
+- 其他分支與 PR → Preview 部署，使用 Vercel 上 Preview 環境的變數。
+- 每日排程設定在 `vercel.json`（Hobby 方案每天一次）。
+
+所以不直接推 `main`，一律開 PR、CI 通過後再合併（見 [CONTRIBUTING.md](CONTRIBUTING.md)）。
 
 ## 部署後檢查
 

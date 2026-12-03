@@ -22,7 +22,17 @@
 
 # misc
 .DS_Store
+
+# secrets：金鑰、憑證一律不進 git（環境變數放 .env.local 或 Vercel）
 *.pem
+*.key
+*.p12
+*.pfx
+*.crt
+service-account*.json
+
+# Claude Code 個人設定（共用的 .claude/launch.json 照常追蹤）
+.claude/settings.local.json
 
 # debug
 npm-debug.log*

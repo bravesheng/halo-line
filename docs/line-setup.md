@@ -3,6 +3,8 @@
 這些步驟需要用你管理官方帳號的 LINE Business ID 登入，所以由你操作；每一步後面標註要抄下來的值。全部做完約 10～15 分鐘。
 抄下來的值直接填進專案根目錄的 `.env.local`（不要貼到聊天室），欄位名稱見文末。
 
+> **協作開發者**：只需要做 B～E，建立你自己的一套開發用帳號與 channel（Provider 用你自己的即可，不必和正式帳號同一個）。Webhook URL 與 LIFF Endpoint 一個只能填一個網址，不要和別人共用。A、F、G 由專案擁有者處理，正式帳號的金鑰不會提供給協作者。
+
 ## A. 確認 Provider（最重要）
 
 同一個 Provider 底下的所有 channel 才會共用同一個 userId。正式帳號、開發帳號、LINE Login 都必須放在同一個 Provider。

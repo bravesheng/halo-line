@@ -1,0 +1,10 @@
+# CI 的 gitleaks 金鑰掃描設定：沿用預設規則，只放行 vitest.setup.ts 裡測試用的假值。
+# 新增例外時請只列具體的假值，不要整個檔案或整條規則放行。
+[extend]
+useDefault = true
+
+[allowlist]
+description = "測試用假值（vitest.setup.ts）"
+regexes = [
+  '''test-(cron|session)-secret-0123456789''',
+]

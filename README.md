@@ -14,7 +14,7 @@ Next.js 16（App Router）、TypeScript、Tailwind CSS、Prisma 7 + PostgreSQL�
 
 ## 本機開發
 
-需要：Node.js 22.13 以上的 22、24 LTS 或 26（CI 用 22；Vitest 不支援 23、25）、Docker（本機 PostgreSQL）；要在手機 LINE 裡實測時再加 [ngrok](https://ngrok.com/)。
+需要：Node.js 22.13 以上的 22、24 LTS 或 26（Vercel 與 CI 用 24；Vitest 不支援 23、25）、Docker（本機 PostgreSQL）；要在手機 LINE 裡實測時再加 [ngrok](https://ngrok.com/)。
 
 ### 1. 只改程式、跑測試（不需要 LINE 帳號）
 

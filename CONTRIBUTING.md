@@ -14,6 +14,7 @@
 
 3. 推上 GitHub 開 Pull Request，依範本填寫。CI（`.github/workflows/ci.yml`）會跑 lint、型別檢查、測試與金鑰掃描。
 4. CI 通過、經擁有者（`@bravesheng`）看過後再合併。**不要直接推 `main`**：`main` 一合併就會部署到正式環境並套用 migration。
+5. 不要在預覽網址上測試會寫入資料的流程（送預約、確認、取消）：Preview 目前連的是正式資料庫。
 
 ### Commit 訊息
 
@@ -28,6 +29,7 @@
 ## 資料庫 migration
 
 - 改 `prisma/schema.prisma` 後執行 `npm run db:migrate -- --name 說明`，產生的 `prisma/migrations/<時間>_<名稱>/` 要一起 commit。
+- migration 只在合併進 `main` 後的正式建置才會套用；Preview 與正式環境共用資料庫，所以預覽建置會略過（見 `scripts/migrate-deploy.mjs`）。帶 migration 的 PR 請在本機驗證，預覽可能因資料表結構還沒更新而出錯。
 - **已經合併進 `main` 的 migration 不可再修改或刪除**，正式資料庫已經套用過。要改就再加一個新的 migration。
 - 刪欄位、改型別、改名這類破壞性改動要分兩次部署：先讓程式不再用舊欄位，下一次再移除。
 - 兩個人同時加 migration 時，後合併的人先 rebase 到最新 `main`，確認時間戳順序正確、本機 `npm run db:migrate` 能從頭跑完。

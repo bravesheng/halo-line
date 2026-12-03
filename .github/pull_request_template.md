@@ -14,7 +14,7 @@
 
 - [ ] 本機 `npm run lint && npm run typecheck && npm test` 通過
 - [ ] 沒有 commit 任何金鑰、`.env.local` 或真實顧客資料
-- [ ] 有改 `prisma/schema.prisma`：已附上 migration，且沒有修改已合併的舊 migration
+- [ ] 有改 `prisma/schema.prisma`：已附上 migration、沒有修改已合併的舊 migration，並已在本機驗證（預覽建置不會套用 migration）
 - [ ] 有新增環境變數：已更新 `.env.example`、`lib/env.ts`、README「環境變數」表，並在下方列出要請擁有者在 Vercel 補的變數
 - [ ] 有改 Rich Menu（`scripts/richmenu/`）：合併後需要重跑部署指令
 

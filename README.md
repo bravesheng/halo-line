@@ -56,6 +56,7 @@ ngrok http --url=xxx.ngrok-free.app 3000   # 另開終端機；網址填到自�
 | `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY`、`WEB_PUSH_SUBJECT` | Web Push 公鑰與聯絡方式 | |
 | `WEB_PUSH_PRIVATE_KEY` | Web Push 私鑰 | ✅ |
 | `DEV_LIFF_USER_ID` | 本機測試身分（見下方），只在非 production 生效 | |
+| `MIGRATE_ON_PREVIEW` | 只在 Vercel Preview 使用：設 `1` 時預覽建置也套用 migration（Preview 有獨立資料庫後才設） | |
 
 `NEXT_PUBLIC_` 開頭的值會打包進瀏覽器端程式，不可放機密。新增環境變數時要同時改 `.env.example`、`lib/env.ts` 與上表，並請擁有者到 Vercel 補上。
 
@@ -64,12 +65,12 @@ ngrok http --url=xxx.ngrok-free.app 3000   # 另開終端機；網址填到自�
 | 指令 | 說明 |
 |---|---|
 | `npm run dev` | 開發伺服器 |
-| `npm run build` | 產生 Prisma client、套用 migration（`prisma migrate deploy`）並建置；Vercel 也跑這個指令 |
+| `npm run build` | 產生 Prisma client、套用 migration（`scripts/migrate-deploy.mjs`，Preview 略過）並建置；Vercel 也跑這個指令 |
 | `npm test` | 單元測試（Vitest） |
 | `npm run typecheck` | TypeScript 檢查 |
 | `npm run lint` | ESLint |
 | `npm run db:migrate -- --name <名稱>` | 改了 `schema.prisma` 後建立並套用 migration（只對本機資料庫） |
-| `npm run db:deploy` | 套用既有 migration，不產生新的（本機初次建立資料表；Vercel 建置時也會跑） |
+| `npm run db:deploy` | 套用既有 migration，不產生新的（本機初次建立資料表） |
 | `npm run db:studio` | Prisma Studio |
 
 ## 專案結構
@@ -123,8 +124,10 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> npx tsx scripts/richmenu/deploy.ts
 
 Vercel 專案連結這個 repo：
 
-- `main` 分支 → 正式環境（https://halo-line.vercel.app）。建置指令會先跑 `prisma migrate deploy`，**合併進 `main` 就會把新的 migration 套用到正式資料庫**。
-- 其他分支與 PR → Preview 部署，使用 Vercel 上 Preview 環境的變數。
+- `main` 分支 → 正式環境（https://halo-line.vercel.app）。建置時 `scripts/migrate-deploy.mjs` 會跑 `prisma migrate deploy`，**合併進 `main` 就會把新的 migration 套用到正式資料庫**。
+- 其他分支與 PR → Preview 部署，使用 Vercel 上 Preview 環境的變數。預覽網址需要登入 Vercel 團隊才能開。
+- **目前 Preview 與正式環境共用同一個資料庫**（同一個 Prisma Postgres）。所以 Preview 建置不跑 migration，避免未合併的分支改到正式資料表；帶新 migration 的 PR，預覽會以新程式碼對到舊的資料表結構，部分功能可能出錯，請在本機驗證。在預覽上操作也會寫入正式資料，測試請用本機。
+- 日後 Preview 改接獨立資料庫時，在 Vercel 的 Preview 環境設 `MIGRATE_ON_PREVIEW=1` 即可恢復預覽建置時套用 migration。
 - 每日排程設定在 `vercel.json`（Hobby 方案每天一次）。
 
 所以不直接推 `main`，一律開 PR、CI 通過後再合併（見 [CONTRIBUTING.md](CONTRIBUTING.md)）。

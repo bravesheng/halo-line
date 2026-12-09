@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { requestRows } from '@/components/admin/format';
-import { bookingSummaryRows, serviceDurationText } from '@/lib/booking/format';
+import { bookingSummaryRows, formatPreferredOptions, parsePreferredOptions, serviceDurationText } from '@/lib/booking/format';
 import {
   displayEstimatedDuration,
   formatApproxDurationZh,
@@ -108,5 +108,44 @@ describe('服務參考時間加總與格式化', () => {
       ),
     ).toContain('約 1 小時 30 分鐘');
     expect(JSON.stringify(buildMyBookingsFlex([sample], catalogWithDurations))).toContain('約 1 小時 30 分鐘');
+  });
+
+  it('兩個希望日期各自搭配時段：格式化與舊資料相容', () => {
+    const opts = [
+      { date: '2026-12-12', slots: ['13:00', '13:30'] },
+      { date: '2026-12-13', slots: ['10:30'] },
+    ];
+    expect(formatPreferredOptions(opts)).toBe('12/12（六） 13:00、13:30；12/13（日） 10:30');
+    expect(parsePreferredOptions(opts)).toEqual(opts);
+    expect(parsePreferredOptions(null)).toBeNull();
+    expect(parsePreferredOptions([])).toBeNull();
+
+    const withPaired = {
+      id: 1051,
+      status: 'submitted',
+      services: ['wash'],
+      designer: 'gavin',
+      preferredDates: ['2026-12-12', '2026-12-13'],
+      preferredSlots: ['10:30', '13:00', '13:30'],
+      preferredOptions: opts,
+      serviceTarget: 'self',
+      customerName: '王小美',
+      phone: '0912345678',
+      confirmedDate: null,
+      confirmedStartTime: null,
+      confirmedDesigner: null,
+      storeNote: null,
+      customerNote: null,
+      declineReason: null,
+      createdAt: '2026-12-09T00:00:00.000Z',
+    };
+    expect(bookingSummaryRows(withPaired, catalogWithDurations)).toContainEqual([
+      '希望時間',
+      '12/12（六） 13:00、13:30；12/13（日） 10:30',
+    ]);
+    expect(requestRows(withPaired, catalogWithDurations)).toContainEqual([
+      '希望時間',
+      '12/12（六） 13:00、13:30；12/13（日） 10:30',
+    ]);
   });
 });

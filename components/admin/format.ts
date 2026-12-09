@@ -1,5 +1,12 @@
 import { formatDateListZh, formatDateZh } from '@/lib/booking/dates';
-import { designerLabel, serviceDurationText, serviceLabels, targetLabel } from '@/lib/booking/format';
+import {
+  designerLabel,
+  formatPreferredOptions,
+  parsePreferredOptions,
+  serviceDurationText,
+  serviceLabels,
+  targetLabel,
+} from '@/lib/booking/format';
 import { formatSlotStarts } from '@/lib/booking/slots';
 import type { Catalog } from '@/lib/catalog';
 
@@ -23,6 +30,7 @@ export interface BookingLike {
   designer: string | null;
   preferredDates: string[];
   preferredSlots: string[];
+  preferredOptions?: unknown;
   confirmedDate: string | null;
   confirmedStartTime: string | null;
   confirmedDesigner: string | null;
@@ -35,12 +43,18 @@ export interface BookingLike {
 
 export function requestRows(b: BookingLike, catalog: Catalog): Array<[string, string]> {
   const duration = serviceDurationText(b.services, catalog);
+  const paired = parsePreferredOptions(b.preferredOptions);
+  const preferredRows: Array<[string, string]> = paired
+    ? [['希望時間', formatPreferredOptions(paired)]]
+    : [
+        ['希望日期', formatDateListZh(b.preferredDates, 21)],
+        ['希望時段', formatSlotStarts(b.preferredSlots)],
+      ];
   const rows: Array<[string, string]> = [
     ['服務', serviceLabels(b.services, catalog)],
     ...(duration ? [['預估時間', duration] as [string, string]] : []),
     ['設計師', designerLabel(b.designer, catalog)],
-    ['希望日期', formatDateListZh(b.preferredDates, 21)],
-    ['希望時段', formatSlotStarts(b.preferredSlots)],
+    ...preferredRows,
     ['服務對象', targetLabel(b.serviceTarget)],
     ['顧客姓名', b.customerName + (b.customer?.displayName ? `（LINE：${b.customer.displayName}）` : '')],
     ['聯絡電話', b.phone],

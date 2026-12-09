@@ -8,15 +8,18 @@ const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 export function Calendar({
   dates,
   selected,
+  disabledDates = [],
   onToggle,
 }: {
   dates: string[];
   selected: string[];
+  disabledDates?: string[];
   onToggle: (ymd: string) => void;
 }) {
   if (dates.length === 0) return <p className="text-sm text-gray-700">目前沒有可預約的日期</p>;
   const available = new Set(dates);
   const selectedSet = new Set(selected);
+  const disabledSet = new Set(disabledDates);
   const first = dates[0];
   const last = dates[dates.length - 1];
   const start = addDays(first, -weekdayOf(first));
@@ -49,7 +52,7 @@ export function Calendar({
             )}
             <div className="grid grid-cols-7 gap-1 py-1">
               {week.map((d) => {
-                const ok = available.has(d);
+                const ok = available.has(d) && !disabledSet.has(d);
                 const on = selectedSet.has(d);
                 return (
                   <button

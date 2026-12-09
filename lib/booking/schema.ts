@@ -28,14 +28,23 @@ const phoneSchema = z
 const dateSchema = z.string().refine(isYmd, '日期格式錯誤');
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式錯誤');
 
-export const bookingInputSchema = z.object({
-  services: servicesSchema,
-  designer: designerSchema,
-  preferredDates: z.array(dateSchema).min(1, '請選擇日期').max(1, '只能選擇一天'),
-  preferredSlots: z
+export const preferredOptionSchema = z.object({
+  date: dateSchema,
+  slots: z
     .array(z.string().refine(isValidSlot, '時段不在可選範圍'))
     .min(1, '請至少選擇一個時段')
     .max(17),
+});
+export type PreferredOption = z.infer<typeof preferredOptionSchema>;
+
+export const bookingInputSchema = z.object({
+  services: servicesSchema,
+  designer: designerSchema,
+  preferredOptions: z
+    .array(preferredOptionSchema)
+    .min(1, '請選擇希望日期')
+    .max(2, '最多選擇兩個日期')
+    .refine((opts) => new Set(opts.map((o) => o.date)).size === opts.length, '不可選擇重複的日期'),
   serviceTarget: z.enum(SERVICE_TARGET_CODES, { error: '請選擇服務對象' }),
   customerName: customerNameSchema,
   phone: phoneSchema,

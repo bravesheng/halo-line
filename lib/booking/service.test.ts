@@ -16,8 +16,10 @@ const dates = availableDates();
 const input = {
   services: ['wash', 'cut'] as ('wash' | 'cut')[],
   designer: 'gavin',
-  preferredDates: [dates[1], dates[0]],
-  preferredSlots: ['11:00', '10:30', '15:00'],
+  preferredOptions: [
+    { date: dates[1], slots: ['15:00'] },
+    { date: dates[0], slots: ['11:00', '10:30'] },
+  ],
   serviceTarget: 'self' as const,
   customerName: '王小明',
   phone: '0912345678',
@@ -44,6 +46,10 @@ describe('booking service (整合測試，使用本機資料庫)', () => {
     expect(a.booking.id).toBeGreaterThanOrEqual(1001);
     expect(a.booking.preferredDates).toEqual([dates[0], dates[1]]);
     expect(a.booking.preferredSlots).toEqual(['10:30', '11:00', '15:00']);
+    expect(a.booking.preferredOptions).toEqual([
+      { date: dates[0], slots: ['10:30', '11:00'] },
+      { date: dates[1], slots: ['15:00'] },
+    ]);
     expect(a.booking.status).toBe('submitted');
     expect(a.booking.customerNote).toBe('想修瀏海就好');
 
@@ -71,9 +77,9 @@ describe('booking service (整合測試，使用本機資料庫)', () => {
   });
 
   it('不在可預約範圍的日期被拒絕', async () => {
-    await expect(service.createBooking(USER, { ...input, preferredDates: ['2020-01-01'] }, 'key-bbbbbbbb')).rejects.toThrow(
-      /不在可預約範圍/,
-    );
+    await expect(
+      service.createBooking(USER, { ...input, preferredOptions: [{ date: '2020-01-01', slots: ['10:30'] }] }, 'key-bbbbbbbb'),
+    ).rejects.toThrow(/不在可預約範圍/);
   });
 
   it('服務項目或設計師不在清單內時拒絕', async () => {

@@ -257,7 +257,7 @@ async function onPostback(ev: webhook.PostbackEvent): Promise<void> {
       if (!b) return stale(undefined);
       if (!isCustomerCancellable(b.status)) return stale(b.status);
       const summary = bookingSummaryRows(b, await loadCatalog())
-        .slice(0, 3)
+        .filter(([k]) => ['服務', '預估時間', '設計師', '希望日期'].includes(k))
         .map(([k, v]) => `${k}：${v}`)
         .join('\n');
       await reply(replyToken, [buildCancelConfirmFlex({ id: b.id, summary })], { ...meta, template: 'M13_cancel_confirm' });

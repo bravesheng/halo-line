@@ -31,6 +31,13 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ kind: string;
       if (!Number.isInteger(body.categoryId) || (body.categoryId as number) <= 0) throw new HttpError(400, '大項編號錯誤');
       patch.categoryId = body.categoryId as number;
     }
+    if ('durationMinutes' in body) {
+      if (kind !== 'service') throw new HttpError(400, '只有服務細項可以設定參考時間');
+      if (body.durationMinutes !== null && typeof body.durationMinutes !== 'number') {
+        throw new HttpError(400, '參考時間格式錯誤');
+      }
+      patch.durationMinutes = body.durationMinutes as number | null;
+    }
     if (Object.keys(patch).length === 0) throw new HttpError(400, '沒有要修改的欄位');
     return Response.json(await updateCatalogItem(kind, id, patch));
   });

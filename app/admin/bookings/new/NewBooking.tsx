@@ -8,7 +8,7 @@ import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from 
 import { SERVICE_TARGETS } from '@/config/salon';
 import { formatDateZh, isClosedDay, isYmd, todayYmd } from '@/lib/booking/dates';
 import { ALL_SLOTS } from '@/lib/booking/slots';
-import { activeItems, serviceGroups } from '@/lib/catalog';
+import { activeItems, formatApproxDurationZh, serviceChipLabel, serviceGroups, sumServiceDuration } from '@/lib/catalog';
 
 interface Customer {
   lineUserId: string;
@@ -293,12 +293,20 @@ export function NewBooking() {
               <div className="flex flex-wrap gap-2">
                 {g.services.map((s) => (
                   <Chip key={s.code} active={form.services.includes(s.code)} onClick={() => toggleService(s.code)}>
-                    {s.label}
+                    {serviceChipLabel(s)}
                   </Chip>
                 ))}
               </div>
             </div>
           ))}
+          {(() => {
+            const total = formatApproxDurationZh(sumServiceDuration(form.services, services));
+            return total ? (
+              <p className="mt-2 text-xs text-gray-700">
+                預估總時間：<span className="font-semibold text-rose-800">{total}</span>（參考時間，實際依現場髮況為準）
+              </p>
+            ) : null;
+          })()}
         </div>
         <Field label="設計師">
           <select className={inputClass} value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })}>

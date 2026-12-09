@@ -6,7 +6,7 @@ import { useCatalog } from '@/components/admin/AdminShell';
 import { STATUS_LABEL, confirmedText, relativeTime, type BookingLike } from '@/components/admin/format';
 import { detectPushSupport, getExistingSubscription } from '@/components/admin/push-client';
 import { formatDateListZh } from '@/lib/booking/dates';
-import { serviceLabels } from '@/lib/booking/format';
+import { serviceDurationText, serviceLabels } from '@/lib/booking/format';
 
 const VIEWS = [
   { key: 'pending', label: '待處理' },
@@ -95,6 +95,7 @@ export function AdminHome() {
       <ul className="space-y-2">
         {bookings?.map((b) => {
           const st = STATUS_LABEL[b.status] ?? { label: b.status, cls: 'bg-gray-100' };
+          const duration = serviceDurationText(b.services, catalog);
           return (
             <li key={b.id}>
               <Link href={`/admin/bookings/${b.id}`} className="block rounded-xl border border-gray-200 bg-white p-3 active:bg-gray-50">
@@ -104,7 +105,10 @@ export function AdminHome() {
                   </span>
                   <span className={`rounded-full px-2 py-0.5 text-xs ${st.cls}`}>{st.label}</span>
                 </div>
-                <div className="mt-1 text-sm text-gray-700">{serviceLabels(b.services, catalog)}</div>
+                <div className="mt-1 text-sm text-gray-700">
+                  {serviceLabels(b.services, catalog)}
+                  {duration ? `（${duration}）` : ''}
+                </div>
                 <div className="mt-1 text-xs text-gray-700">
                   {b.status === 'confirmed' ? confirmedText(b, catalog) : formatDateListZh(b.preferredDates)} · {relativeTime(b.createdAt)}
                 </div>

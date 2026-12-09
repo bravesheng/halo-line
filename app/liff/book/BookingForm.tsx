@@ -6,13 +6,20 @@ import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from 
 import { formatDateListZh } from '@/lib/booking/dates';
 import { normalizePhone } from '@/lib/booking/schema';
 import { formatSlotStarts, slotsOfPeriod } from '@/lib/booking/slots';
+import { formatApproxDurationZh, serviceChipLabel, sumServiceDuration } from '@/lib/catalog';
+
+export interface FormServiceOption {
+  code: string;
+  label: string;
+  durationMinutes?: number | null;
+}
 
 export interface FormOptions {
   store: { name: string; phones: string[]; hoursText: string };
   /** 依大項分組的可選細項（空的大項不會出現） */
-  serviceGroups: ReadonlyArray<{ label: string; services: ReadonlyArray<{ code: string; label: string }> }>;
-  /** 攤平後的細項清單，用來查名稱 */
-  services: ReadonlyArray<{ code: string; label: string }>;
+  serviceGroups: ReadonlyArray<{ label: string; services: ReadonlyArray<FormServiceOption> }>;
+  /** 攤平後的細項清單，用來查名稱與參考時間 */
+  services: ReadonlyArray<FormServiceOption>;
   designers: ReadonlyArray<{ code: string; label: string }>;
   serviceTargets: ReadonlyArray<{ code: string; label: string }>;
   dates: string[];
@@ -84,6 +91,12 @@ export function BookingForm({
     });
   }
 
+  const totalDurationMinutes = useMemo(
+    () => sumServiceDuration(values.services, options.services),
+    [values.services, options.services],
+  );
+  const totalDurationText = formatApproxDurationZh(totalDurationMinutes);
+
   const stepError = useMemo(() => {
     switch (step) {
       case 0:
@@ -121,7 +134,7 @@ export function BookingForm({
     });
 
   return (
-    <div className="pb-28">
+    <div className={step === 0 && totalDurationText ? 'pb-44' : 'pb-28'}>
       <ol className="mb-4 flex gap-1">
         {STEPS.map((name, i) => (
           <li
@@ -150,7 +163,7 @@ export function BookingForm({
                     active={values.services.includes(s.code)}
                     onClick={() => setValues((v) => ({ ...v, services: toggle(v.services, s.code) }))}
                   >
-                    {s.label}
+                    {serviceChipLabel(s)}
                   </Chip>
                 ))}
               </div>
@@ -274,6 +287,7 @@ export function BookingForm({
           <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200">
             {[
               ['服務', values.services.map((c) => labelOf(options.services, c)).join('、')],
+              ...(totalDurationText ? [['預估時間', `${totalDurationText}（實際依現場髮況為準）`]] : []),
               ['設計師', labelOf(options.designers, values.designer)],
               ['希望日期', formatDateListZh(values.preferredDates)],
               ['希望時段', formatSlotStarts(values.preferredSlots)],
@@ -300,17 +314,27 @@ export function BookingForm({
       )}
 
       <div className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-white p-4">
-        <div className="mx-auto flex max-w-md gap-3">
-          {step > 0 && <SecondaryButton onClick={back}>上一步</SecondaryButton>}
-          {step < STEPS.length - 1 ? (
-            <PrimaryButton onClick={next} disabled={Boolean(stepError)}>
-              {stepError || '下一步'}
-            </PrimaryButton>
-          ) : (
-            <PrimaryButton onClick={() => onSubmit(values)} disabled={!agreed || submitting}>
-              {submitting ? '送出中…' : '送出預約申請'}
-            </PrimaryButton>
+        <div className="mx-auto max-w-md">
+          {step === 0 && totalDurationText && (
+            <div className="mb-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-gray-800">
+              <p className="text-sm font-semibold text-gray-900">
+                預估總時間：<span className="text-rose-800">{totalDurationText}</span>
+              </p>
+              <p className="mt-0.5 text-gray-700">參考時間，實際依現場髮況為準</p>
+            </div>
           )}
+          <div className="flex gap-3">
+            {step > 0 && <SecondaryButton onClick={back}>上一步</SecondaryButton>}
+            {step < STEPS.length - 1 ? (
+              <PrimaryButton onClick={next} disabled={Boolean(stepError)}>
+                {stepError || '下一步'}
+              </PrimaryButton>
+            ) : (
+              <PrimaryButton onClick={() => onSubmit(values)} disabled={!agreed || submitting}>
+                {submitting ? '送出中…' : '送出預約申請'}
+              </PrimaryButton>
+            )}
+          </div>
         </div>
       </div>
     </div>

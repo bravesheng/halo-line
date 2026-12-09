@@ -125,12 +125,11 @@ LINE_CHANNEL_ACCESS_TOKEN=<正式 token> npx tsx scripts/richmenu/deploy.ts
 Vercel 專案連結這個 repo：
 
 - `main` 分支 → 正式環境（https://halo-line.vercel.app）。建置時 `scripts/migrate-deploy.mjs` 會跑 `prisma migrate deploy`，**合併進 `main` 就會把新的 migration 套用到正式資料庫**。
-- 其他分支與 PR → Preview 部署，使用 Vercel 上 Preview 環境的變數。預覽網址需要登入 Vercel 團隊才能開。
-- **目前 Preview 與正式環境共用同一個資料庫**（同一個 Prisma Postgres）。所以 Preview 建置不跑 migration，避免未合併的分支改到正式資料表；帶新 migration 的 PR，預覽會以新程式碼對到舊的資料表結構，部分功能可能出錯，請在本機驗證。在預覽上操作也會寫入正式資料，測試請用本機。
-- 日後 Preview 改接獨立資料庫時，在 Vercel 的 Preview 環境設 `MIGRATE_ON_PREVIEW=1` 即可恢復預覽建置時套用 migration。
+- 其他分支與 PR → **不建置預覽**（Vercel 專案設定已停用預覽部署）。原因：Preview 環境目前與正式環境共用同一個資料庫，也帶有 LINE 金鑰；repo 公開後，任何分支的程式碼都不應在帶正式金鑰的環境執行。
+- 日後 Preview 改接獨立資料庫與開發用 LINE channel 後，可在 Vercel 重新開啟預覽部署，並在 Preview 環境設 `MIGRATE_ON_PREVIEW=1` 讓預覽建置也套用 migration（`scripts/migrate-deploy.mjs` 預設會在預覽略過 migration）。
 - 每日排程設定在 `vercel.json`（Hobby 方案每天一次）。
 
-所以不直接推 `main`，一律開 PR、CI 通過後再合併（見 [CONTRIBUTING.md](CONTRIBUTING.md)）。
+`main` 有分支保護：只能透過 PR 合併，CI（`lint / typecheck / test`、`secret scan (gitleaks)`）必須通過，合併方式只開放 merge commit。CI 通過後協作者可以自行合併或使用自動合併（見 [CONTRIBUTING.md](CONTRIBUTING.md)）。
 
 ## 部署後檢查
 

@@ -13,8 +13,10 @@
    ```
 
 3. 推上 GitHub 開 Pull Request，依範本填寫。CI（`.github/workflows/ci.yml`）會跑 lint、型別檢查、測試與金鑰掃描。
-4. CI 通過、經擁有者（`@bravesheng`）看過後再合併。**不要直接推 `main`**：`main` 一合併就會部署到正式環境並套用 migration。
-5. 不要在預覽網址上測試會寫入資料的流程（送預約、確認、取消）：Preview 目前連的是正式資料庫。
+4. **CI 全部通過就可以自己合併**：按「Merge pull request」（只開放 merge commit），或開 PR 後直接按「Enable auto-merge」，CI 一通過就會自動合併。合併後分支會自動刪除，`main` 約 1～2 分鐘內部署到正式環境並套用 migration；合併後請看一下 `https://halo-line.vercel.app/api/health` 的 `version.commit` 是否已更新。
+5. `main` 有分支保護：不能直接推、不能強制推送或刪除，只能透過 PR 且 CI 通過才能合併。
+6. 帶 migration、改 LINE 卡片或預約流程這類影響較大的改動，建議合併前先請擁有者（`@bravesheng`）看過；PR 會自動請擁有者審查，但不是合併的必要條件。
+7. 預覽部署已停用，PR 上不會有 Vercel 預覽網址，請以 CI 與本機測試為準（原因見 README「部署」）。
 
 ### Commit 訊息
 
@@ -29,14 +31,14 @@
 ## 資料庫 migration
 
 - 改 `prisma/schema.prisma` 後執行 `npm run db:migrate -- --name 說明`，產生的 `prisma/migrations/<時間>_<名稱>/` 要一起 commit。
-- migration 只在合併進 `main` 後的正式建置才會套用；Preview 與正式環境共用資料庫，所以預覽建置會略過（見 `scripts/migrate-deploy.mjs`）。帶 migration 的 PR 請在本機驗證，預覽可能因資料表結構還沒更新而出錯。
+- migration 只在合併進 `main` 後的正式建置才會套用（預覽部署已停用；日後重新開啟時，`scripts/migrate-deploy.mjs` 也會讓預覽建置略過 migration）。帶 migration 的 PR 請在本機驗證。
 - **已經合併進 `main` 的 migration 不可再修改或刪除**，正式資料庫已經套用過。要改就再加一個新的 migration。
 - 刪欄位、改型別、改名這類破壞性改動要分兩次部署：先讓程式不再用舊欄位，下一次再移除。
 - 兩個人同時加 migration 時，後合併的人先 rebase 到最新 `main`，確認時間戳順序正確、本機 `npm run db:migrate` 能從頭跑完。
 
 ## 金鑰與機密
 
-這個 repo 不放任何真正的金鑰，協作者也不需要正式環境的金鑰。
+這個 repo 是**公開的**，任何人都看得到程式碼、Issue、PR 與 commit 訊息。repo 不放任何真正的金鑰，協作者也不需要正式環境的金鑰。
 
 - 機密只放在兩個地方：本機的 `.env.local`（已被 `.gitignore` 排除）與 Vercel 的環境變數（擁有者維護）。
 - `.env.example` 只放變數名稱與說明，不填真實值。
@@ -63,8 +65,12 @@
 系統會存顧客的姓名、電話與 LINE userId。
 
 - 測試資料用假名、假電話（例如 `0900-000-000`）。
-- Issue、PR、截圖不要出現真實顧客的姓名、電話或 userId。
+- Issue、PR、截圖不要出現真實顧客的姓名、電話或 userId（repo 是公開的）。
 - 程式不要把電話號碼寫進 log（見 [docs/plan.md](docs/plan.md) 第 13 節）。
+
+## 回報安全性問題
+
+發現漏洞或金鑰外流時，**不要開公開的 Issue**，直接私下聯絡擁有者。
 
 ## 程式慣例
 

@@ -93,6 +93,20 @@ export function formatApproxDurationZh(minutes: number): string {
   return text ? `約 ${text}` : '';
 }
 
+/**
+ * 表單常態顯示的預估總時間文字：
+ * - 尚未點選任何細項 →「尚未選擇」
+ * - 已選細項且加總 > 0 →「約 X 小時 Y 分鐘」
+ * - 已選細項但皆未設參考時間 →「依現場髮況評估」
+ */
+export function displayEstimatedDuration(
+  codes: readonly string[],
+  services: ReadonlyArray<{ code: string; durationMinutes?: number | null }>,
+): string {
+  if (codes.length === 0) return '尚未選擇';
+  return formatApproxDurationZh(sumServiceDuration(codes, services)) || '依現場髮況評估';
+}
+
 export interface ServiceGroup {
   category: ServiceCategory;
   services: ServiceItem[];

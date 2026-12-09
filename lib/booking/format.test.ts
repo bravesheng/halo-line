@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { requestRows } from '@/components/admin/format';
 import { bookingSummaryRows, serviceDurationText } from '@/lib/booking/format';
 import {
+  displayEstimatedDuration,
   formatApproxDurationZh,
   formatDurationZh,
   serviceChipLabel,
@@ -41,7 +42,7 @@ describe('服務參考時間加總與格式化', () => {
     expect(sumServiceDuration([], catalogWithDurations.services)).toBe(0);
   });
 
-  it('中文時長格式：不足一小時、整小時、小時加分鐘', () => {
+  it('中文時長格式與表單常態顯示文字：未選顯示「尚未選擇」、已選未設時間顯示「依現場髮況評估」', () => {
     expect(formatDurationZh(0)).toBe('');
     expect(formatDurationZh(-10)).toBe('');
     expect(formatDurationZh(30)).toBe('30 分鐘');
@@ -50,6 +51,9 @@ describe('服務參考時間加總與格式化', () => {
     expect(formatDurationZh(120)).toBe('2 小時');
     expect(formatApproxDurationZh(0)).toBe('');
     expect(formatApproxDurationZh(90)).toBe('約 1 小時 30 分鐘');
+    expect(displayEstimatedDuration([], catalogWithDurations.services)).toBe('尚未選擇');
+    expect(displayEstimatedDuration(['wash', 'cut'], catalogWithDurations.services)).toBe('約 1 小時 30 分鐘');
+    expect(displayEstimatedDuration(['consult'], catalogWithDurations.services)).toBe('依現場髮況評估');
   });
 
   it('預約摘要、後台詳情與 LINE Flex 卡片：有參考時間時顯示預估時間，未填時不顯示', () => {

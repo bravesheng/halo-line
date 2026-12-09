@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
+  SERVICE_DURATION_MAX_MINUTES,
+  SERVICE_DURATION_MIN_MINUTES,
   activeItems,
   isActiveCode,
   isSelectableService,
@@ -14,7 +16,7 @@ import { isUniqueViolation, prisma } from '@/lib/db';
 import { HttpError } from '@/lib/http';
 
 const itemSelect = { id: true, code: true, label: true, sortOrder: true, isActive: true } as const;
-const serviceSelect = { ...itemSelect, categoryId: true } as const;
+const serviceSelect = { ...itemSelect, categoryId: true, durationMinutes: true } as const;
 const categorySelect = { id: true, label: true, sortOrder: true, isActive: true } as const;
 const orderBy = [{ sortOrder: 'asc' as const }, { id: 'asc' as const }];
 
@@ -132,8 +134,21 @@ export async function deleteCategory(id: number): Promise<void> {
 
 // ---- 細項（一定屬於某個大項） ----
 
-export async function createService(rawLabel: string, categoryId: number): Promise<ServiceItem> {
+function cleanDuration(raw: number | null | undefined): number | null {
+  if (raw === undefined || raw === null) return null;
+  if (!Number.isInteger(raw) || raw < SERVICE_DURATION_MIN_MINUTES || raw > SERVICE_DURATION_MAX_MINUTES) {
+    throw new HttpError(400, `參考時間需為 ${SERVICE_DURATION_MIN_MINUTES}～${SERVICE_DURATION_MAX_MINUTES} 之間的整數分鐘`);
+  }
+  return raw;
+}
+
+export async function createService(
+  rawLabel: string,
+  categoryId: number,
+  rawDuration?: number | null,
+): Promise<ServiceItem> {
   const label = cleanLabel(rawLabel);
+  const durationMinutes = cleanDuration(rawDuration);
   const category = await prisma.serviceCategory.findUnique({ where: { id: categoryId }, select: categorySelect });
   if (!category) throw new HttpError(404, '找不到這個大項');
   const siblings = await prisma.service.findMany({ where: { categoryId }, select: serviceSelect, orderBy });
@@ -141,7 +156,10 @@ export async function createService(rawLabel: string, categoryId: number): Promi
   const sortOrder = (siblings[siblings.length - 1]?.sortOrder ?? 0) + 1;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      return await prisma.service.create({ data: { code: newCode('s'), label, sortOrder, categoryId }, select: serviceSelect });
+      return await prisma.service.create({
+        data: { code: newCode('s'), label, durationMinutes, sortOrder, categoryId },
+        select: serviceSelect,
+      });
     } catch (e) {
       if (!isUniqueViolation(e)) throw e;
     }
@@ -155,6 +173,8 @@ export interface ServicePatch {
   move?: 'up' | 'down';
   /** 搬到另一個大項（會排在該大項最後） */
   categoryId?: number;
+  /** 參考時間（分鐘）；傳 null 代表清除參考時間 */
+  durationMinutes?: number | null;
 }
 
 export async function updateService(id: number, patch: ServicePatch): Promise<ServiceItem> {
@@ -162,7 +182,13 @@ export async function updateService(id: number, patch: ServicePatch): Promise<Se
   const item = catalog.services.find((s) => s.id === id);
   // 改版前的舊項目（沒有大項）只供歷史預約顯示，不開放編輯
   if (!item || item.categoryId === null) throw new HttpError(404, '找不到這個細項');
-  const data: { label?: string; isActive?: boolean; categoryId?: number; sortOrder?: number } = {};
+  const data: {
+    label?: string;
+    isActive?: boolean;
+    categoryId?: number;
+    sortOrder?: number;
+    durationMinutes?: number | null;
+  } = {};
   let targetCategoryId = item.categoryId;
 
   if (patch.categoryId !== undefined && patch.categoryId !== item.categoryId) {
@@ -178,6 +204,9 @@ export async function updateService(id: number, patch: ServicePatch): Promise<Se
       throw new HttpError(409, '這個大項底下已經有同名的細項');
     }
     data.label = label;
+  }
+  if (patch.durationMinutes !== undefined) {
+    data.durationMinutes = cleanDuration(patch.durationMinutes);
   }
   if (patch.isActive !== undefined) {
     if (!patch.isActive && item.isActive) {
@@ -277,10 +306,28 @@ export async function deleteDesigner(id: number): Promise<void> {
 
 export type CatalogPatch = ServicePatch & DesignerPatch;
 
-export async function createCatalogItem(kind: CatalogKind, label: string, categoryId?: number): Promise<CatalogItem> {
+export async function createCatalogItem(
+  kind: 'service',
+  label: string,
+  categoryId?: number,
+  durationMinutes?: number | null,
+): Promise<ServiceItem>;
+export async function createCatalogItem(kind: 'designer', label: string): Promise<CatalogItem>;
+export async function createCatalogItem(
+  kind: CatalogKind,
+  label: string,
+  categoryId?: number,
+  durationMinutes?: number | null,
+): Promise<CatalogItem>;
+export async function createCatalogItem(
+  kind: CatalogKind,
+  label: string,
+  categoryId?: number,
+  durationMinutes?: number | null,
+): Promise<CatalogItem> {
   if (kind === 'service') {
     if (categoryId === undefined) throw new HttpError(400, '請選擇細項所屬的大項');
-    return createService(label, categoryId);
+    return createService(label, categoryId, durationMinutes);
   }
   return createDesigner(label);
 }

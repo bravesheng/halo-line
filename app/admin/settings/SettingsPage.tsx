@@ -3,12 +3,31 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminUser, useReloadCatalog } from '@/components/admin/AdminShell';
 import { Notice, inputClass } from '@/components/liff/ui';
-import { selectableServices, serviceGroups, type Catalog, type CatalogItem, type ServiceItem } from '@/lib/catalog';
+import {
+  SERVICE_DURATION_MAX_MINUTES,
+  SERVICE_DURATION_MIN_MINUTES,
+  selectableServices,
+  serviceGroups,
+  type Catalog,
+  type CatalogItem,
+  type ServiceItem,
+} from '@/lib/catalog';
 
 type EditTarget =
   | { kind: 'category'; id: number; label: string }
-  | { kind: 'service'; id: number; label: string; categoryId: number }
+  | { kind: 'service'; id: number; label: string; categoryId: number; durationInput: string }
   | { kind: 'designer'; id: number; label: string };
+
+type ServiceDraft = { label: string; duration: string };
+
+function parseDurationInput(raw: string): { ok: true; value: number | null } | { ok: false } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (!/^\d+$/.test(trimmed)) return { ok: false };
+  const n = Number(trimmed);
+  if (n < SERVICE_DURATION_MIN_MINUTES || n > SERVICE_DURATION_MAX_MINUTES) return { ok: false };
+  return { ok: true, value: n };
+}
 
 function SmallButton({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: string }) {
   return (
@@ -51,9 +70,63 @@ function AddRow({
   );
 }
 
+function ServiceAddRow({
+  categoryLabel,
+  draft,
+  disabled,
+  onChange,
+  onAdd,
+}: {
+  categoryLabel: string;
+  draft: ServiceDraft;
+  disabled: boolean;
+  onChange: (next: ServiceDraft) => void;
+  onAdd: (durationMinutes: number | null) => void;
+}) {
+  const parsed = parseDurationInput(draft.duration);
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap gap-2">
+        <input
+          className={`${inputClass} min-w-[140px] flex-1`}
+          placeholder={`在「${categoryLabel}」新增細項，例如：基礎洗髮`}
+          value={draft.label}
+          maxLength={20}
+          onChange={(e) => onChange({ ...draft, label: e.target.value })}
+        />
+        <input
+          type="number"
+          inputMode="numeric"
+          min={SERVICE_DURATION_MIN_MINUTES}
+          max={SERVICE_DURATION_MAX_MINUTES}
+          step={5}
+          className={`${inputClass} w-28 shrink-0`}
+          placeholder="分鐘(選填)"
+          aria-label="參考分鐘數（選填）"
+          value={draft.duration}
+          onChange={(e) => onChange({ ...draft, duration: e.target.value })}
+        />
+        <button
+          type="button"
+          disabled={disabled || !draft.label.trim() || !parsed.ok}
+          className="shrink-0 rounded-lg bg-gray-900 px-4 py-2 text-sm text-white disabled:opacity-40"
+          onClick={() => parsed.ok && onAdd(parsed.value)}
+        >
+          新增
+        </button>
+      </div>
+      {!parsed.ok && (
+        <p className="text-xs text-red-600">
+          參考時間請填 {SERVICE_DURATION_MIN_MINUTES}～{SERVICE_DURATION_MAX_MINUTES} 的整數分鐘（留空代表不設時間）
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * 服務（大項＋細項）與設計師清單維護。
- * 擁有者可改；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員都可改。不提供刪除，停用即可。
+ * 擁有者可改；CATALOG_EDIT_BY_STAFF 開啟時所有後台人員都可改。
  */
 export function SettingsPage() {
   const me = useAdminUser();
@@ -65,7 +138,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<EditTarget | null>(null);
   const [newCategory, setNewCategory] = useState('');
-  const [newService, setNewService] = useState<Record<number, string>>({});
+  const [newService, setNewService] = useState<Record<number, ServiceDraft>>({});
   const [newDesigner, setNewDesigner] = useState('');
 
   const load = useCallback(async () => {
@@ -118,45 +191,81 @@ export function SettingsPage() {
   const hasSelectable = selectableServices(data).length > 0;
   const isEditing = (kind: EditTarget['kind'], id: number) => editing?.kind === kind && editing.id === id;
 
-  /** 共用的「改名中」列：輸入框＋（細項可選大項）＋儲存／取消 */
+  /** 共用的「編輯中」列：輸入框＋（細項可填參考時間與大項）＋儲存／取消 */
   function renderEditRow(target: EditTarget, path: string, extra?: Record<string, unknown>) {
+    const durationParsed = target.kind === 'service' ? parseDurationInput(target.durationInput) : { ok: true as const, value: null };
     return (
-      <div className="flex w-full flex-wrap items-center gap-2">
-        <input
-          className={`${inputClass} min-w-0 flex-1`}
-          value={target.label}
-          maxLength={20}
-          autoFocus
-          onChange={(e) => setEditing({ ...target, label: e.target.value })}
-        />
-        {target.kind === 'service' && (
-          <select
-            className={`${inputClass} w-auto`}
-            value={target.categoryId}
-            onChange={(e) => setEditing({ ...target, categoryId: Number(e.target.value) })}
+      <div className="w-full space-y-1">
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <input
+            className={`${inputClass} min-w-[120px] flex-1`}
+            value={target.label}
+            maxLength={20}
+            autoFocus
+            onChange={(e) => setEditing({ ...target, label: e.target.value })}
+          />
+          {target.kind === 'service' && (
+            <>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={SERVICE_DURATION_MIN_MINUTES}
+                max={SERVICE_DURATION_MAX_MINUTES}
+                step={5}
+                className={`${inputClass} w-28 shrink-0`}
+                placeholder="分鐘(選填)"
+                aria-label="參考分鐘數（選填）"
+                value={target.durationInput}
+                onChange={(e) => setEditing({ ...target, durationInput: e.target.value })}
+              />
+              <select
+                className={`${inputClass} w-auto`}
+                value={target.categoryId}
+                onChange={(e) => setEditing({ ...target, categoryId: Number(e.target.value) })}
+              >
+                {data!.categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                    {c.isActive ? '' : '（已停用）'}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          <SmallButton
+            disabled={busy || !target.label.trim() || !durationParsed.ok}
+            onClick={() => {
+              if (!durationParsed.ok) return;
+              const payload: Record<string, unknown> = {
+                label: target.label,
+                ...(target.kind === 'service' ? { durationMinutes: durationParsed.value } : {}),
+                ...extra,
+              };
+              void call('PATCH', path, payload, '已更新').then((ok) => ok && setEditing(null));
+            }}
           >
-            {data!.categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-                {c.isActive ? '' : '（已停用）'}
-              </option>
-            ))}
-          </select>
+            儲存
+          </SmallButton>
+          <SmallButton onClick={() => setEditing(null)}>取消</SmallButton>
+        </div>
+        {!durationParsed.ok && (
+          <p className="text-xs text-red-600">
+            參考時間請填 {SERVICE_DURATION_MIN_MINUTES}～{SERVICE_DURATION_MAX_MINUTES} 的整數分鐘（留空代表不設時間）
+          </p>
         )}
-        <SmallButton
-          disabled={busy || !target.label.trim()}
-          onClick={() => {
-            void call('PATCH', path, { label: target.label, ...extra }, '已更新').then((ok) => ok && setEditing(null));
-          }}
-        >
-          儲存
-        </SmallButton>
-        <SmallButton onClick={() => setEditing(null)}>取消</SmallButton>
       </div>
     );
   }
 
-  function renderControls(opts: { path: string; label: string; isActive: boolean; first: boolean; last: boolean; onRename: () => void }) {
+  function renderControls(opts: {
+    path: string;
+    label: string;
+    isActive: boolean;
+    first: boolean;
+    last: boolean;
+    editLabel?: string;
+    onRename: () => void;
+  }) {
     return (
       <div className="flex shrink-0 items-center gap-1">
         <SmallButton disabled={busy || opts.first} onClick={() => void call('PATCH', opts.path, { move: 'up' }, '已調整順序')}>
@@ -166,7 +275,7 @@ export function SettingsPage() {
           ↓
         </SmallButton>
         <SmallButton disabled={busy} onClick={opts.onRename}>
-          改名
+          {opts.editLabel ?? '改名'}
         </SmallButton>
         <SmallButton disabled={busy} onClick={() => void call('PATCH', opts.path, { isActive: !opts.isActive }, opts.isActive ? '已停用' : '已啟用')}>
           {opts.isActive ? '停用' : '啟用'}
@@ -194,6 +303,9 @@ export function SettingsPage() {
         ) : (
           <>
             <span className={`min-w-0 flex-1 truncate ${s.isActive ? 'text-gray-900' : 'text-gray-500 line-through'}`}>{s.label}</span>
+            {s.durationMinutes !== null && s.durationMinutes > 0 && (
+              <span className="shrink-0 rounded bg-rose-50 px-1.5 py-0.5 text-xs text-rose-800">{s.durationMinutes} 分</span>
+            )}
             {!s.isActive && <span className="shrink-0 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-700">已停用</span>}
             {canEdit &&
               renderControls({
@@ -202,7 +314,15 @@ export function SettingsPage() {
                 isActive: s.isActive,
                 first: i === 0,
                 last: i === count - 1,
-                onRename: () => setEditing({ kind: 'service', id: s.id, label: s.label, categoryId }),
+                editLabel: '編輯',
+                onRename: () =>
+                  setEditing({
+                    kind: 'service',
+                    id: s.id,
+                    label: s.label,
+                    categoryId,
+                    durationInput: s.durationMinutes !== null ? String(s.durationMinutes) : '',
+                  }),
               })}
           </>
         )}
@@ -246,7 +366,7 @@ export function SettingsPage() {
         <div>
           <h2 className="text-sm font-semibold text-gray-800">服務項目</h2>
           <p className="text-xs text-gray-700">
-            分成「大項」與底下的「細項」，顧客表單依大項分組顯示細項，可跨大項複選。停用後不再出現在表單，舊預約仍會顯示原名稱；沒被預約用過的項目可以直接刪除。
+            分成「大項」與底下的「細項」，顧客表單依大項分組顯示細項，可跨大項複選。可為細項填寫參考時間（分鐘，選填），預約時會自動加總顯示預估總時間。停用後不再出現在表單，舊預約仍會顯示原名稱；沒被預約用過的項目可以直接刪除。
           </p>
         </div>
         {!hasSelectable && <Notice kind="error">目前沒有任何可選的細項，顧客表單無法選服務。請在大項底下新增細項。</Notice>}
@@ -254,6 +374,7 @@ export function SettingsPage() {
         {groups.map((g, gi) => {
           const cat = g.category;
           const catPath = `/api/admin/catalog/categories/${cat.id}`;
+          const draft = newService[cat.id] ?? { label: '', duration: '' };
           return (
             <div key={cat.id} className="rounded-xl border border-gray-200 bg-white">
               <div className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-3 py-2 text-sm">
@@ -283,15 +404,18 @@ export function SettingsPage() {
               </ul>
               {canEdit && (
                 <div className="border-t border-gray-100 p-2">
-                  <AddRow
-                    placeholder={`在「${cat.label}」新增細項，例如：基礎洗髮`}
-                    value={newService[cat.id] ?? ''}
+                  <ServiceAddRow
+                    categoryLabel={cat.label}
+                    draft={draft}
                     disabled={busy}
-                    onChange={(v) => setNewService({ ...newService, [cat.id]: v })}
-                    onAdd={() => {
-                      void call('POST', '/api/admin/catalog/services', { label: newService[cat.id] ?? '', categoryId: cat.id }, '已新增細項').then(
-                        (ok) => ok && setNewService((n) => ({ ...n, [cat.id]: '' })),
-                      );
+                    onChange={(next) => setNewService({ ...newService, [cat.id]: next })}
+                    onAdd={(durationMinutes) => {
+                      void call(
+                        'POST',
+                        '/api/admin/catalog/services',
+                        { label: draft.label, categoryId: cat.id, durationMinutes },
+                        '已新增細項',
+                      ).then((ok) => ok && setNewService((n) => ({ ...n, [cat.id]: { label: '', duration: '' } })));
                     }}
                   />
                 </div>

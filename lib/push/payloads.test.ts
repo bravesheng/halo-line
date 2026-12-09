@@ -4,8 +4,8 @@ import { customerCancelledPayload, newBookingPayload, testPayload } from './payl
 const catalog = {
   categories: [{ id: 1, label: '洗剪', sortOrder: 1, isActive: true }],
   services: [
-    { id: 1, code: 'wash', label: '洗髮', sortOrder: 1, isActive: true, categoryId: 1 },
-    { id: 2, code: 'cut', label: '剪髮', sortOrder: 2, isActive: true, categoryId: 1 },
+    { id: 1, code: 'wash', label: '洗髮', durationMinutes: null, sortOrder: 1, isActive: true, categoryId: 1 },
+    { id: 2, code: 'cut', label: '剪髮', durationMinutes: null, sortOrder: 2, isActive: true, categoryId: 1 },
   ],
   designers: [{ id: 1, code: 'gavin', label: 'Gavin', sortOrder: 1, isActive: true }],
 };

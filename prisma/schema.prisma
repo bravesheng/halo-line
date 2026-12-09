@@ -172,15 +172,17 @@ model ServiceCategory {
 /// 服務細項：屬於某個大項。code 固定不變，預約以 code 記錄，停用後舊預約仍能顯示名稱。
 /// categoryId 為 null 的是改版前的舊項目，只用來顯示歷史預約的名稱，不在表單與後台列出
 model Service {
-  id         Int              @id @default(autoincrement())
-  code       String           @unique
-  label      String
-  sortOrder  Int              @map("sort_order")
-  isActive   Boolean          @default(true) @map("is_active")
-  categoryId Int?             @map("category_id")
-  category   ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  createdAt  DateTime         @default(now()) @map("created_at")
-  updatedAt  DateTime         @updatedAt @map("updated_at")
+  id              Int              @id @default(autoincrement())
+  code            String           @unique
+  label           String
+  /// 參考時間（分鐘，選填）；用來加總預約療程的參考總時間
+  durationMinutes Int?             @map("duration_minutes")
+  sortOrder       Int              @map("sort_order")
+  isActive        Boolean          @default(true) @map("is_active")
+  categoryId      Int?             @map("category_id")
+  category        ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
 
   @@index([categoryId])
   @@map("services")

@@ -74,19 +74,25 @@ describe('服務大項／細項與設計師清單（整合測試，使用本機�
     await expect(updateCategory(999999, { label: 'x' })).rejects.toThrow(/找不到/);
   });
 
-  it('細項：一定要有大項；新增、同名、改名、排序、搬到別的大項', async () => {
+  it('細項：一定要有大項；新增、參考時間設定／修改／清除、同名、改名、排序、搬到別的大項', async () => {
     const cats = (await loadCatalog()).categories;
     const catA = cats.find((c) => c.label === `${CAT}A2`)!;
     const catB = cats.find((c) => c.label === `${CAT}B`)!;
     await expect(createCatalogItem('service', `${ITEM}1`)).rejects.toThrow(/請選擇細項所屬的大項/);
     await expect(createCatalogItem('service', `${ITEM}1`, 999999)).rejects.toThrow(/找不到這個大項/);
+    await expect(createCatalogItem('service', `${ITEM}1`, catA.id, 0)).rejects.toThrow(/參考時間/);
+    await expect(createCatalogItem('service', `${ITEM}1`, catA.id, 601)).rejects.toThrow(/參考時間/);
+    await expect(createCatalogItem('service', `${ITEM}1`, catA.id, 15.5)).rejects.toThrow(/參考時間/);
 
-    const s1 = await createCatalogItem('service', `${ITEM}1`, catA.id);
+    const s1 = await createCatalogItem('service', `${ITEM}1`, catA.id, 30);
     const s2 = await createCatalogItem('service', `${ITEM}2`, catA.id);
     expect(s1.code).toMatch(/^s_[0-9a-f]{8}$/);
+    expect(s1.durationMinutes).toBe(30);
+    expect(s2.durationMinutes).toBeNull();
     await expect(createCatalogItem('service', `${ITEM}1`, catA.id)).rejects.toThrow(/同名/);
     // 不同大項可以同名
-    const s3 = await createCatalogItem('service', `${ITEM}1`, catB.id);
+    const s3 = await createCatalogItem('service', `${ITEM}1`, catB.id, 90);
+    expect(s3.durationMinutes).toBe(90);
 
     let groups = serviceGroups(await loadCatalog());
     expect(groups.find((g) => g.category.id === catA.id)?.services.map((s) => s.id)).toEqual([s1.id, s2.id]);
@@ -94,7 +100,11 @@ describe('服務大項／細項與設計師清單（整合測試，使用本機�
     groups = serviceGroups(await loadCatalog());
     expect(groups.find((g) => g.category.id === catA.id)?.services.map((s) => s.id)).toEqual([s2.id, s1.id]);
 
-    expect((await updateService(s1.id, { label: `${ITEM}1改` })).label).toBe(`${ITEM}1改`);
+    const updatedS1 = await updateService(s1.id, { label: `${ITEM}1改`, durationMinutes: 45 });
+    expect(updatedS1.label).toBe(`${ITEM}1改`);
+    expect(updatedS1.durationMinutes).toBe(45);
+    await expect(updateService(s1.id, { durationMinutes: -10 })).rejects.toThrow(/參考時間/);
+    expect((await updateService(s1.id, { durationMinutes: null })).durationMinutes).toBeNull();
 
     // 搬到 B：排在 B 的最後
     await updateService(s1.id, { categoryId: catB.id });

@@ -25,8 +25,11 @@ export async function GET(req: Request) {
     const groups = serviceGroups(catalog).filter((g) => g.services.length > 0);
     return Response.json({
       store: { name: STORE.name, phones: STORE.phones, hoursText: STORE.hoursText },
-      serviceGroups: groups.map((g) => ({ label: g.category.label, services: g.services.map(({ code, label }) => ({ code, label })) })),
-      services: groups.flatMap((g) => g.services).map(({ code, label }) => ({ code, label })),
+      serviceGroups: groups.map((g) => ({
+        label: g.category.label,
+        services: g.services.map(({ code, label, durationMinutes }) => ({ code, label, durationMinutes })),
+      })),
+      services: groups.flatMap((g) => g.services).map(({ code, label, durationMinutes }) => ({ code, label, durationMinutes })),
       designers: activeItems(catalog.designers).map(({ code, label }) => ({ code, label })),
       serviceTargets: SERVICE_TARGETS,
       dates: availableDates(),

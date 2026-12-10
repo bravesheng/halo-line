@@ -52,6 +52,8 @@ model Booking {
   designer              String?
   preferredDates        String[]      @map("preferred_dates")
   preferredSlots        String[]      @map("preferred_slots")
+  /// 每個希望日期對應一組時段：[{ date: 'YYYY-MM-DD', slots: ['10:30', ...] }]
+  preferredOptions      Json?         @map("preferred_options")
   status                BookingStatus @default(submitted)
   chatMessageReceivedAt DateTime?     @map("chat_message_received_at")
   summarySentAt         DateTime?     @map("summary_sent_at")

@@ -35,13 +35,18 @@ export async function createBooking(
   idempotencyKey: string,
 ): Promise<{ booking: Booking; created: boolean }> {
   const allowed = new Set(availableDates());
-  const dates = [...new Set(input.preferredDates)].sort();
-  const bad = dates.filter((d) => !allowed.has(d));
+  const normalizedOptions = input.preferredOptions
+    .map((o) => ({ date: o.date, slots: normalizeSlots(o.slots) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const bad = normalizedOptions.map((o) => o.date).filter((d) => !allowed.has(d));
   if (bad.length > 0) {
     throw new HttpError(400, `日期 ${bad.join('、')} 不在可預約範圍（明天起三週內，週三、週四公休）`);
   }
-  const slots = normalizeSlots(input.preferredSlots);
-  if (slots.length === 0) throw new HttpError(400, '請至少選擇一個時段');
+  if (normalizedOptions.some((o) => o.slots.length === 0)) {
+    throw new HttpError(400, '每個希望日期請至少選擇一個時段');
+  }
+  const dates = normalizedOptions.map((o) => o.date);
+  const slots = normalizeSlots(normalizedOptions.flatMap((o) => o.slots));
   const catalog = await loadCatalog();
   assertActiveServices(input.services, catalog);
   assertActiveDesigner(input.designer, catalog);
@@ -91,6 +96,7 @@ export async function createBooking(
         designer: input.designer,
         preferredDates: dates,
         preferredSlots: slots,
+        preferredOptions: normalizedOptions,
         customerNote: input.customerNote || null,
         events: { create: { actor: 'customer', actorId: user.userId, action: 'submitted' } },
       },
@@ -499,6 +505,7 @@ export async function createBookingByStore(
         designer: input.designer,
         preferredDates: [input.date],
         preferredSlots: isValidSlot(input.startTime) ? [input.startTime] : [],
+        preferredOptions: isValidSlot(input.startTime) ? [{ date: input.date, slots: [input.startTime] }] : [],
         status: 'confirmed',
         confirmedDate: input.date,
         confirmedStartTime: input.startTime,

@@ -6,7 +6,7 @@ import { STATUS_LABEL, confirmedText, requestRows, type BookingLike } from '@/co
 import { Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
 import { PROPOSAL_EXPIRES_MAX_MINUTES, PROPOSAL_EXPIRES_MINUTES, PROPOSAL_EXPIRES_MIN_MINUTES } from '@/config/salon';
 import { formatDateZh } from '@/lib/booking/dates';
-import { designerLabel } from '@/lib/booking/format';
+import { designerLabel, parsePreferredOptions } from '@/lib/booking/format';
 import { ALL_SLOTS } from '@/lib/booking/slots';
 import { activeItems, type CatalogItem } from '@/lib/catalog';
 
@@ -81,13 +81,16 @@ export function BookingDetail({ id }: { id: number }) {
     }
     const d = (await r.json()) as Detail;
     setData(d);
+    const parsedOpts = parsePreferredOptions(d.preferredOptions);
+    const firstDate = parsedOpts?.[0]?.date || d.preferredDates[0] || '';
+    const firstSlot = parsedOpts?.[0]?.slots[0] || d.preferredSlots[0] || ALL_SLOTS[0];
     setForm((f) => ({
       ...f,
-      date: f.date || d.preferredDates[0] || '',
-      startTime: f.startTime || d.preferredSlots[0] || ALL_SLOTS[0],
+      date: f.date || firstDate,
+      startTime: f.startTime || firstSlot,
       designer: f.designer || d.designer || firstDesigner,
     }));
-    setOptions((o) => (o.length ? o : [{ date: d.preferredDates[0] || '', startTime: d.preferredSlots[0] || ALL_SLOTS[0], designer: d.designer || firstDesigner }]));
+    setOptions((o) => (o.length ? o : [{ date: firstDate, startTime: firstSlot, designer: d.designer || firstDesigner }]));
   }, [id, firstDesigner]);
 
   useEffect(() => {
@@ -275,28 +278,42 @@ export function BookingDetail({ id }: { id: number }) {
         </div>
       )}
 
-      {mode === 'confirm' && (
+      {mode === 'confirm' && (() => {
+        const parsedOpts = parsePreferredOptions(data.preferredOptions);
+        const preferredDates = parsedOpts ? parsedOpts.map((o) => o.date) : data.preferredDates;
+        const preferredSlotsForDate = parsedOpts
+          ? (parsedOpts.find((o) => o.date === form.date)?.slots ?? [])
+          : data.preferredSlots;
+        const onDateChange = (nextDate: string) => {
+          const matched = parsedOpts?.find((o) => o.date === nextDate);
+          const nextTime =
+            matched && matched.slots.length > 0 && !matched.slots.includes(form.startTime)
+              ? matched.slots[0]
+              : form.startTime;
+          setForm({ ...form, date: nextDate, startTime: nextTime });
+        };
+        return (
         <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
           <h2 className="font-semibold text-gray-900">確認預約時間</h2>
           <Field label="日期">
-            <select className={inputClass} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}>
-              {data.preferredDates.map((d) => (
+            <select className={inputClass} value={form.date} onChange={(e) => onDateChange(e.target.value)}>
+              {preferredDates.map((d) => (
                 <option key={d} value={d}>
                   {formatDateZh(d, { withYear: true })}（顧客希望）
                 </option>
               ))}
-              {!data.preferredDates.includes(form.date) && form.date && <option value={form.date}>{form.date}</option>}
+              {!preferredDates.includes(form.date) && form.date && <option value={form.date}>{form.date}</option>}
             </select>
           </Field>
           <Field label="其他日期（選填，覆蓋上面）">
-            <input type="date" className={inputClass} onChange={(e) => e.target.value && setForm({ ...form, date: e.target.value })} />
+            <input type="date" className={inputClass} onChange={(e) => e.target.value && onDateChange(e.target.value)} />
           </Field>
           <Field label="預約時間">
             <select className={inputClass} value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })}>
               {ALL_SLOTS.map((t) => (
                 <option key={t} value={t}>
                   {t}
-                  {data.preferredSlots.includes(t) ? '（顧客希望）' : ''}
+                  {preferredSlotsForDate.includes(t) ? '（顧客希望）' : ''}
                 </option>
               ))}
             </select>
@@ -319,7 +336,8 @@ export function BookingDetail({ id }: { id: number }) {
             </PrimaryButton>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {(mode === 'decline' || mode === 'cancel') && (
         <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">

@@ -3,7 +3,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { Calendar } from './Calendar';
 import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from '@/components/liff/ui';
-import { formatDateListZh } from '@/lib/booking/dates';
+import { formatDateZh } from '@/lib/booking/dates';
+import { formatPreferredOptions } from '@/lib/booking/format';
 import { normalizePhone } from '@/lib/booking/schema';
 import { formatSlotStarts, slotsOfPeriod } from '@/lib/booking/slots';
 import {
@@ -33,11 +34,15 @@ export interface FormOptions {
   openBookings: Array<{ id: number; status: string }>;
 }
 
+export interface PreferredOptionValue {
+  date: string;
+  slots: string[];
+}
+
 export interface FormValues {
   services: string[];
   designer: string | null;
-  preferredDates: string[];
-  preferredSlots: string[];
+  preferredOptions: PreferredOptionValue[];
   serviceTarget: string;
   customerName: string;
   phone: string;
@@ -76,8 +81,7 @@ export function BookingForm({
   const [values, setValues] = useState<FormValues>({
     services: [],
     designer: null,
-    preferredDates: [],
-    preferredSlots: [],
+    preferredOptions: [{ date: '', slots: [] }],
     serviceTarget: 'self',
     ...selfContact,
     customerNote: '',
@@ -112,10 +116,15 @@ export function BookingForm({
         return values.services.length ? '' : '請至少選擇一項服務';
       case 1:
         return values.designer ? '' : '請選擇設計師';
-      case 2:
-        if (!values.preferredDates.length) return '請選擇日期';
-        if (!values.preferredSlots.length) return '請至少選擇一個時段';
+      case 2: {
+        for (let i = 0; i < values.preferredOptions.length; i++) {
+          const opt = values.preferredOptions[i];
+          const label = values.preferredOptions.length > 1 ? `希望日期${i === 0 ? '一' : '二'}` : '希望日期';
+          if (!opt.date) return `請選擇${label}`;
+          if (!opt.slots.length) return `${formatDateZh(opt.date)} 請至少選擇一個時段`;
+        }
         return '';
+      }
       case 3:
         if (!values.customerName.trim()) return '請填寫姓名';
         if (!/^09\d{8}$/.test(normalizePhone(values.phone))) return '手機號碼需為 09 開頭共 10 碼';
@@ -134,12 +143,18 @@ export function BookingForm({
   // 「上午時段皆可」「下午時段皆可」：整組都已選時再按一次會取消整組
   const morning = slotsOfPeriod('morning', options.slots);
   const afternoon = slotsOfPeriod('afternoon', options.slots);
-  const hasAll = (group: string[]) => group.length > 0 && group.every((t) => values.preferredSlots.includes(t));
-  const togglePeriod = (group: string[]) =>
-    setValues((v) => {
-      const all = group.every((t) => v.preferredSlots.includes(t));
-      const picked = new Set(all ? v.preferredSlots.filter((t) => !group.includes(t)) : [...v.preferredSlots, ...group]);
-      return { ...v, preferredSlots: options.slots.filter((t) => picked.has(t)) };
+  const updateOption = (idx: number, updater: (opt: PreferredOptionValue) => PreferredOptionValue) =>
+    setValues((v) => ({
+      ...v,
+      preferredOptions: v.preferredOptions.map((opt, i) => (i === idx ? updater(opt) : opt)),
+    }));
+  const hasAll = (idx: number, group: string[]) =>
+    group.length > 0 && group.every((t) => values.preferredOptions[idx]?.slots.includes(t));
+  const togglePeriod = (idx: number, group: string[]) =>
+    updateOption(idx, (opt) => {
+      const all = group.every((t) => opt.slots.includes(t));
+      const picked = new Set(all ? opt.slots.filter((t) => !group.includes(t)) : [...opt.slots, ...group]);
+      return { ...opt, slots: options.slots.filter((t) => picked.has(t)) };
     });
 
   return (
@@ -197,53 +212,81 @@ export function BookingForm({
       )}
 
       {step === 2 && (
-        <div className="mt-4 space-y-6">
-          <div>
-            <p className="mb-1 text-sm font-medium text-gray-700">希望日期</p>
-            <p className="mb-2 text-xs text-gray-700">請選一天；明天起三週內，週三、週四公休</p>
-            <Calendar
-              dates={options.dates}
-              selected={values.preferredDates}
-              onToggle={(d) => setValues((v) => ({ ...v, preferredDates: v.preferredDates.includes(d) ? [] : [d] }))}
-            />
-            {values.preferredDates.length > 0 && (
-              <p className="mt-2 text-sm text-gray-700">已選：{formatDateListZh(values.preferredDates)}</p>
-            )}
-          </div>
-          <div>
-            <p className="mb-2 text-sm font-medium text-gray-700">希望時段</p>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Chip active={hasAll(morning)} onClick={() => togglePeriod(morning)}>
-              上午時段皆可
-            </Chip>
-            <Chip active={hasAll(afternoon)} onClick={() => togglePeriod(afternoon)}>
-              下午時段皆可
-            </Chip>
-            <Chip active={false} onClick={() => setValues((v) => ({ ...v, preferredSlots: [...options.slots] }))}>
-              全選
-            </Chip>
-            <Chip active={false} onClick={() => setValues((v) => ({ ...v, preferredSlots: [] }))}>
-              清除
-            </Chip>
-          </div>
-          <div className="grid grid-cols-4 gap-2">
-            {options.slots.map((t) => (
-              <Chip
-                key={t}
-                active={values.preferredSlots.includes(t)}
-                onClick={() => setValues((v) => ({ ...v, preferredSlots: toggle(v.preferredSlots, t) }))}
-              >
-                {t}
-              </Chip>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-gray-700">
-            {`請勾選您可以「準時到店」的時間，可複選；店家會從中確認一個時間，請依確認的時間準時抵達。上午＝${morning[0]}–${morning[morning.length - 1]}，下午＝${afternoon[0]} 起。`}
-          </p>
-          {values.preferredSlots.length > 0 && (
-            <p className="mt-2 text-sm text-gray-700">已選到店時間：{formatSlotStarts(values.preferredSlots)}</p>
+        <div className="mt-4 space-y-5">
+          {values.preferredOptions.map((opt, idx) => {
+            const otherDates = values.preferredOptions.filter((_, i) => i !== idx).map((o) => o.date).filter(Boolean);
+            const title = values.preferredOptions.length > 1 ? `希望日期${idx === 0 ? '一' : '二'}` : '希望日期';
+            return (
+              <div key={idx} className="space-y-4 rounded-xl border border-gray-200 bg-white p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold text-gray-900">{title}</p>
+                  {idx > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setValues((v) => ({ ...v, preferredOptions: v.preferredOptions.filter((_, i) => i !== idx) }))
+                      }
+                      className="text-xs font-medium text-gray-500 underline"
+                    >
+                      移除此日期
+                    </button>
+                  )}
+                </div>
+                <div>
+                  <Calendar
+                    dates={options.dates}
+                    selected={opt.date ? [opt.date] : []}
+                    disabledDates={otherDates}
+                    onToggle={(d) => updateOption(idx, (o) => ({ ...o, date: o.date === d ? '' : d }))}
+                  />
+                  {opt.date && <p className="mt-2 text-sm text-gray-700">已選：{formatDateZh(opt.date)}</p>}
+                </div>
+                <div>
+                  <p className="mb-2 text-sm font-medium text-gray-700">
+                    {opt.date ? `${formatDateZh(opt.date)} 希望時段` : '希望時段'}
+                  </p>
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    <Chip active={hasAll(idx, morning)} onClick={() => togglePeriod(idx, morning)}>
+                      上午時段皆可
+                    </Chip>
+                    <Chip active={hasAll(idx, afternoon)} onClick={() => togglePeriod(idx, afternoon)}>
+                      下午時段皆可
+                    </Chip>
+                    <Chip active={false} onClick={() => updateOption(idx, (o) => ({ ...o, slots: [...options.slots] }))}>
+                      全選
+                    </Chip>
+                    <Chip active={false} onClick={() => updateOption(idx, (o) => ({ ...o, slots: [] }))}>
+                      清除
+                    </Chip>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {options.slots.map((t) => (
+                      <Chip
+                        key={t}
+                        active={opt.slots.includes(t)}
+                        onClick={() => updateOption(idx, (o) => ({ ...o, slots: toggle(o.slots, t) }))}
+                      >
+                        {t}
+                      </Chip>
+                    ))}
+                  </div>
+                  {opt.slots.length > 0 && (
+                    <p className="mt-2 text-sm text-gray-700">已選到店時間：{formatSlotStarts(opt.slots)}</p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {values.preferredOptions.length < 2 && (
+            <SecondaryButton
+              onClick={() => setValues((v) => ({ ...v, preferredOptions: [...v.preferredOptions, { date: '', slots: [] }] }))}
+            >
+              ＋ 新增第二個希望日期（選填）
+            </SecondaryButton>
           )}
-          </div>
+          <p className="text-xs text-gray-700">
+            {`明天起三週內，週三、週四公休。最多可選兩個日期，每個日期可各自複選「準時到店」時間；店家會從中確認一個時間。上午＝${morning[0]}–${morning[morning.length - 1]}，下午＝${afternoon[0]} 起。`}
+          </p>
         </div>
       )}
 
@@ -298,8 +341,7 @@ export function BookingForm({
               ['服務', values.services.map((c) => labelOf(options.services, c)).join('、')],
               ['預估時間', totalDurationText ? `${totalDurationText}（實際依現場髮況為準）` : estimatedDurationLabel],
               ['設計師', labelOf(options.designers, values.designer)],
-              ['希望日期', formatDateListZh(values.preferredDates)],
-              ['希望時段', formatSlotStarts(values.preferredSlots)],
+              ['希望時間', formatPreferredOptions(values.preferredOptions)],
               ['服務對象', labelOf(options.serviceTargets, values.serviceTarget)],
               ['顧客姓名', values.customerName],
               ['聯絡電話', values.phone],

@@ -4,15 +4,14 @@ import { bookingInputSchema, confirmInputSchema, firstIssueMessage, normalizePho
 const valid = {
   services: ['wash', 'cut'],
   designer: 'gavin',
-  preferredDates: ['2026-10-20'],
-  preferredSlots: ['10:30', '11:00'],
+  preferredOptions: [{ date: '2026-10-20', slots: ['10:30', '11:00'] }],
   serviceTarget: 'self',
   customerName: ' 王小明 ',
   phone: '0912-345 678',
 };
 
 describe('bookingInputSchema', () => {
-  it('正常資料通過並正規化', () => {
+  it('正常資料通過並正規化（含單日與雙日配對）', () => {
     const r = bookingInputSchema.safeParse(valid);
     expect(r.success).toBe(true);
     if (r.success) {
@@ -20,6 +19,15 @@ describe('bookingInputSchema', () => {
       expect(r.data.phone).toBe('0912345678');
       expect(r.data.customerNote).toBeUndefined();
     }
+
+    const two = bookingInputSchema.safeParse({
+      ...valid,
+      preferredOptions: [
+        { date: '2026-12-12', slots: ['13:00', '13:30'] },
+        { date: '2026-12-13', slots: ['10:30'] },
+      ],
+    });
+    expect(two.success).toBe(true);
   });
 
   it('備註選填：去頭尾空白、最多 200 字', () => {
@@ -40,10 +48,31 @@ describe('bookingInputSchema', () => {
       [{ ...valid, services: [''] }, '服務項目格式錯誤'],
       [{ ...valid, designer: '' }, '請選擇設計師'],
       [{ ...valid, designer: null }, '請選擇設計師'],
-      [{ ...valid, preferredDates: ['2026-13-01'] }, '日期格式錯誤'],
-      [{ ...valid, preferredDates: [] }, '請選擇日期'],
-      [{ ...valid, preferredDates: ['2026-10-20', '2026-10-21'] }, '只能選擇一天'],
-      [{ ...valid, preferredSlots: ['10:45'] }, '時段不在可選範圍'],
+      [{ ...valid, preferredOptions: [] }, '請選擇希望日期'],
+      [{ ...valid, preferredOptions: [{ date: '2026-13-01', slots: ['10:30'] }] }, '日期格式錯誤'],
+      [
+        {
+          ...valid,
+          preferredOptions: [
+            { date: '2026-10-20', slots: ['10:30'] },
+            { date: '2026-10-21', slots: ['11:00'] },
+            { date: '2026-10-22', slots: ['14:00'] },
+          ],
+        },
+        '最多選擇兩個日期',
+      ],
+      [
+        {
+          ...valid,
+          preferredOptions: [
+            { date: '2026-10-20', slots: ['10:30'] },
+            { date: '2026-10-20', slots: ['14:00'] },
+          ],
+        },
+        '不可選擇重複的日期',
+      ],
+      [{ ...valid, preferredOptions: [{ date: '2026-10-20', slots: [] }] }, '請至少選擇一個時段'],
+      [{ ...valid, preferredOptions: [{ date: '2026-10-20', slots: ['10:45'] }] }, '時段不在可選範圍'],
       [{ ...valid, phone: '0212345678' }, '手機號碼需為 09 開頭共 10 碼'],
       [{ ...valid, customerName: '' }, '請填寫姓名'],
     ];

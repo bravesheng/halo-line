@@ -15,8 +15,7 @@ const dates = availableDates();
 const input = {
   services: ['color'] as 'color'[],
   designer: 'gavin' as const,
-  preferredDates: [dates[0]],
-  preferredSlots: ['14:00'],
+  preferredOptions: [{ date: dates[0], slots: ['14:00'] }],
   serviceTarget: 'friend' as const,
   customerName: '李小華',
   phone: '0988000111',

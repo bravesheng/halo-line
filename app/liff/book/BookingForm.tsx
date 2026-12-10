@@ -6,7 +6,12 @@ import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from 
 import { formatDateListZh } from '@/lib/booking/dates';
 import { normalizePhone } from '@/lib/booking/schema';
 import { formatSlotStarts, slotsOfPeriod } from '@/lib/booking/slots';
-import { formatApproxDurationZh, serviceChipLabel, sumServiceDuration } from '@/lib/catalog';
+import {
+  displayEstimatedDuration,
+  formatApproxDurationZh,
+  serviceChipLabel,
+  sumServiceDuration,
+} from '@/lib/catalog';
 
 export interface FormServiceOption {
   code: string;
@@ -96,6 +101,10 @@ export function BookingForm({
     [values.services, options.services],
   );
   const totalDurationText = formatApproxDurationZh(totalDurationMinutes);
+  const estimatedDurationLabel = useMemo(
+    () => displayEstimatedDuration(values.services, options.services),
+    [values.services, options.services],
+  );
 
   const stepError = useMemo(() => {
     switch (step) {
@@ -134,7 +143,7 @@ export function BookingForm({
     });
 
   return (
-    <div className={step === 0 && totalDurationText ? 'pb-44' : 'pb-28'}>
+    <div className="pb-44">
       <ol className="mb-4 flex gap-1">
         {STEPS.map((name, i) => (
           <li
@@ -287,7 +296,7 @@ export function BookingForm({
           <dl className="divide-y divide-gray-100 rounded-xl border border-gray-200">
             {[
               ['服務', values.services.map((c) => labelOf(options.services, c)).join('、')],
-              ...(totalDurationText ? [['預估時間', `${totalDurationText}（實際依現場髮況為準）`]] : []),
+              ['預估時間', totalDurationText ? `${totalDurationText}（實際依現場髮況為準）` : estimatedDurationLabel],
               ['設計師', labelOf(options.designers, values.designer)],
               ['希望日期', formatDateListZh(values.preferredDates)],
               ['希望時段', formatSlotStarts(values.preferredSlots)],
@@ -315,14 +324,19 @@ export function BookingForm({
 
       <div className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-white p-4">
         <div className="mx-auto max-w-md">
-          {step === 0 && totalDurationText && (
-            <div className="mb-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-gray-800">
-              <p className="text-sm font-semibold text-gray-900">
-                預估總時間：<span className="text-rose-800">{totalDurationText}</span>
-              </p>
-              <p className="mt-0.5 text-gray-700">參考時間，實際依現場髮況為準</p>
-            </div>
-          )}
+          <div
+            className={`mb-2.5 rounded-lg border px-3 py-2 text-xs ${
+              totalDurationText ? 'border-rose-200 bg-rose-50 text-gray-800' : 'border-gray-200 bg-gray-50 text-gray-700'
+            }`}
+          >
+            <p className="text-sm font-semibold text-gray-900">
+              預估總時間：
+              <span className={totalDurationText ? 'text-rose-800' : 'font-normal text-gray-600'}>
+                {estimatedDurationLabel}
+              </span>
+            </p>
+            <p className="mt-0.5 text-gray-700">參考時間，實際依現場髮況為準</p>
+          </div>
           <div className="flex gap-3">
             {step > 0 && <SecondaryButton onClick={back}>上一步</SecondaryButton>}
             {step < STEPS.length - 1 ? (

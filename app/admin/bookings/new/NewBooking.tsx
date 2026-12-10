@@ -8,7 +8,7 @@ import { Chip, Field, Notice, PrimaryButton, SecondaryButton, inputClass } from 
 import { SERVICE_TARGETS } from '@/config/salon';
 import { formatDateZh, isClosedDay, isYmd, todayYmd } from '@/lib/booking/dates';
 import { ALL_SLOTS } from '@/lib/booking/slots';
-import { activeItems, formatApproxDurationZh, serviceChipLabel, serviceGroups, sumServiceDuration } from '@/lib/catalog';
+import { activeItems, displayEstimatedDuration, serviceChipLabel, serviceGroups, sumServiceDuration } from '@/lib/catalog';
 
 interface Customer {
   lineUserId: string;
@@ -299,14 +299,15 @@ export function NewBooking() {
               </div>
             </div>
           ))}
-          {(() => {
-            const total = formatApproxDurationZh(sumServiceDuration(form.services, services));
-            return total ? (
-              <p className="mt-2 text-xs text-gray-700">
-                預估總時間：<span className="font-semibold text-rose-800">{total}</span>（參考時間，實際依現場髮況為準）
-              </p>
-            ) : null;
-          })()}
+          {groups.length > 0 && (
+            <p className="mt-2 text-xs text-gray-700">
+              預估總時間：
+              <span className={sumServiceDuration(form.services, services) > 0 ? 'font-semibold text-rose-800' : 'text-gray-600'}>
+                {displayEstimatedDuration(form.services, services)}
+              </span>
+              （參考時間，實際依現場髮況為準）
+            </p>
+          )}
         </div>
         <Field label="設計師">
           <select className={inputClass} value={form.designer} onChange={(e) => setForm({ ...form, designer: e.target.value })}>
